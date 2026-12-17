@@ -1,0 +1,309 @@
+@media (max-width: 1199px) {
+  /* Home: product categories */
+  .homeProduct-title {
+    font-size: 20px;
+  }
+
+  /* Home: guarantee icons */
+  .gauranteeicon-item {
+    gap: 10px;
+  }
+
+  .gauranteeicon-text {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .header-top {
+    padding-top: 16px;
+  }
+
+  .header-logo {
+    margin-top: 0;
+  }
+
+  .header-user {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    max-width: none;
+  }
+
+  .header-auth {
+    gap: 8px;
+    padding-top: 0;
+  }
+
+  .header-login {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .header-auth-divider {
+    margin: 0;
+    padding: 0;
+  }
+
+  .header-bottom {
+    margin-top: 16px;
+  }
+
+  .header-catalog {
+    width: auto;
+  }
+
+  .header-catalog-button {
+    gap: 5px;
+    background: #e31e24;
+    color: #fff;
+  }
+
+  .header-menu ul {
+    justify-content: flex-end;
+  }
+
+  /* Home: product categories */
+  .homeProduct-item img {
+    margin-bottom: 15px;
+  }
+
+  .homeProduct-title {
+    font-size: 15px;
+  }
+
+  /* Home: best sellers */
+  .hsmallP-image {
+    width: 90px;
+  }
+
+  .hsmallP-content {
+    padding: 0 0 0 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Header */
+  .header-container,
+  .footer-container {
+    padding: 0 10px;
+  }
+
+  .header-top {
+    padding-top: 5px;
+  }
+
+  .header-top .grid {
+    row-gap: 0;
+  }
+
+  .header-mobile-phones {
+    display: block;
+    font-size: 18px;
+    line-height: 33px;
+    text-align: center;
+  }
+
+  .header-mobile-phones p {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .header-mobile-phones i {
+    font-size: 15px;
+  }
+
+  .header-logo {
+    max-width: 410px;
+    margin: 18px auto 2px;
+  }
+
+  .header-phones,
+  .header-user {
+    display: none;
+  }
+
+  .header-bottom {
+    margin-top: 25px;
+    padding-bottom: 3px;
+  }
+
+  .header-menu ul {
+    justify-content: center;
+    max-width: 300px;
+    min-height: 0;
+    margin: 0 auto;
+    gap: 20px 28px;
+    font-size: 16px;
+  }
+
+  .header .header-lottery {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: 41px;
+    border-radius: 4px;
+    background: #ffe600;
+    color: #000;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .header-catalog {
+    flex: 1;
+    max-width: none;
+  }
+
+  .header-catalog-button {
+    border-radius: 4px;
+  }
+
+  .header-catalog-list {
+    right: 0;
+    left: auto;
+    min-width: 280px;
+  }
+
+  /* Footer */
+  .footer-top {
+    padding: 24px 0 16px;
+  }
+
+  .footer-info {
+    max-width: none;
+  }
+
+  .footer-map {
+    margin-top: 0;
+  }
+
+  .footer-bottom {
+    padding: 12px 0 16px;
+  }
+
+  .footer-mobile-email,
+  .footer-mobile-login {
+    display: block;
+    font-size: 16px;
+  }
+
+  .footer-mobile-email {
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+
+  .footer-mobile-login {
+    margin-top: 18px;
+    font-size: 18px;
+  }
+
+  .footer-mobile-email a,
+  .footer-mobile-login a {
+    color: #a1a8b2;
+  }
+
+  .footer-mobile-email i,
+  .footer-mobile-login i {
+    margin-right: 6px;
+  }
+
+  .footer-payments img {
+    margin: 0;
+  }
+
+  /* Leaves room so the fixed call button never covers the copyright */
+  .footer-strip {
+    height: 70px;
+  }
+
+  .footer .footer-call {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 50%;
+    height: 60px;
+    border: 5px solid #00ad64;
+    border-radius: 10px;
+    background: #fff;
+    color: #00ad64;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .footer-call i {
+    font-size: 16px;
+  }
+
+  /* Home: product categories */
+  .homeProduct-container {
+    padding: 0 10px;
+  }
+
+  .homeProduct-item img {
+    margin-bottom: 9px;
+  }
+
+  .homeProduct-title {
+    font-size: 12px;
+    line-height: 14px;
+  }
+
+  /* Home: new products */
+  .hProductinn {
+    margin: 0 -5px;
+  }
+
+  .hProduct-item {
+    padding-bottom: 14px;
+  }
+
+  .hProduct-image {
+    margin-top: 37px;
+  }
+
+  .hProduct-badge {
+    top: -47px;
+  }
+
+  /* Home: best sellers */
+  .hsmallP-item + .hsmallP-item {
+    margin-top: 20px;
+  }
+
+  .hsmallP-image {
+    width: 140px;
+  }
+
+  .hsmallP-content {
+    padding: 3px 10px 10px 20px;
+  }
+
+  /* Home: guarantee icons */
+  .gauranteeicon-container {
+    padding: 0 10px;
+  }
+
+  .gauranteeicon-item {
+    flex-direction: column;
+    gap: 26px;
+    padding: 15px 0;
+    text-align: center;
+  }
+
+  .gauranteeicon-text {
+    font-size: 15px;
+  }
+}

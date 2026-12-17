@@ -1,0 +1,172 @@
+import { Link } from 'react-router'
+
+function Footer() {
+  return (
+    <footer className="footer">
+      <div className="footer-top">
+        <div className="footer-container">
+          <div className="grid grid-cols-12 gap-x-5 gap-y-4">
+            <div className="col-span-12 md:col-span-6">
+              <div className="footer-info">
+                <Link to="/" className="footer-logo">
+                  <img
+                    src="/images/footer-tabilga-logo.png"
+                    alt="Табылга"
+                    width="410"
+                    height="107"
+                  />
+                </Link>
+
+                <h2 className="footer-title">Дарек (Адрес):</h2>
+                <div className="footer-address">
+                  <p>
+                    г.Бишкек, <strong>Торговый Комплекс (Центр) «Табылга»</strong>,
+                    проспект Жибек-Жолу №150&nbsp; (пересекает ул. Буденого),
+                    <br />
+                    район Аламединского рынка
+                  </p>
+                  <p>Город Бишкек, Кыргызстан</p>
+                </div>
+
+                <ul className="footer-links">
+                  <li>
+                    <Link to="#">Лотерея</Link>
+                  </li>
+                  <li>
+                    <Link to="mailto:tabilgatrading@gmail.com">
+                      tabilgatrading@gmail.com
+                    </Link>
+                  </li>
+                </ul>
+
+                <h3 className="footer-social-title">Социальные Сети:</h3>
+                <ul className="footer-social">
+                  <li>
+                    <Link
+                      to="#"
+                      aria-label="Facebook"
+                    >
+                      <i className="fab fa-facebook-f" aria-hidden="true"></i>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="#"
+                      aria-label="Instagram"
+                    >
+                      <i className="fab fa-instagram" aria-hidden="true"></i>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="#"
+                      aria-label="YouTube"
+                    >
+                      <i className="fab fa-youtube" aria-hidden="true"></i>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="#"
+                      aria-label="Одноклассники"
+                    >
+                      <i className="fab fa-odnoklassniki" aria-hidden="true"></i>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="#"
+                      aria-label="ВКонтакте"
+                    >
+                      <i className="fab fa-vk" aria-hidden="true"></i>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="#"
+                      aria-label="Facebook (Табылга Центр)"
+                    >
+                      <i className="fab fa-facebook" aria-hidden="true"></i>
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="col-span-12 md:col-span-6">
+              <div className="footer-map">
+                <iframe
+                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2923.286022620066!2d74.63691291510716!3d42.88791177915497!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x389eb79e160f7e79%3A0x762ef4d51c1574df!2sThe%20Tabylga%20Shopping%20Center!5e0!3m2!1sen!2sin!4v1584972696973!5m2!1sen!2sin"
+                  title="Табылга на карте"
+                  loading="lazy"
+                  allowFullScreen
+                ></iframe>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="footer-bottom">
+        <div className="footer-container">
+          <div className="grid grid-cols-12 gap-x-5 gap-y-4">
+            <div className="order-last col-span-12 md:order-none md:col-span-4">
+              <p className="footer-copyright">
+                © 2010-2026 Tabilga.kg. Shopping Complex (Center) «Tabylga».
+              </p>
+            </div>
+
+            <div className="col-span-12 md:col-span-4">
+              <div className="footer-mobile-email">
+                <Link to="mailto:tabilgatrading@gmail.com">
+                  <i className="far fa-envelope" aria-hidden="true"></i>
+                  tabilgatrading@gmail.com
+                </Link>
+              </div>
+
+              <div className="footer-about">
+                <Link to="#">О компании</Link>
+              </div>
+
+              <div className="footer-mobile-login">
+                <Link to="#">
+                  <i className="far fa-user" aria-hidden="true"></i>
+                  Войти / Регистрация
+                </Link>
+              </div>
+            </div>
+
+            <div className="col-span-12 md:col-span-4">
+              <div className="footer-payments">
+                <img
+                  src="/images/pay.svg"
+                  alt="PayPal, Visa, MasterCard, Discover, American Express"
+                  width="268"
+                  height="20"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="footer-strip">
+        <button
+          type="button"
+          className="footer-up"
+          aria-label="Наверх"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          <i className="fas fa-chevron-up" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <Link to="tel:+996505888880" className="footer-call">
+        <i className="fas fa-phone-alt" aria-hidden="true"></i>
+        Позвонить
+      </Link>
+    </footer>
+  )
+}
+
+export default Footer
