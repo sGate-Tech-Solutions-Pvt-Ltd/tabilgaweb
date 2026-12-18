@@ -81,6 +81,25 @@
   .hsmallP-content {
     padding: 0 0 0 12px;
   }
+
+  /* Product detail */
+  .ProductDetail-card {
+    padding: 20px;
+  }
+
+  .ProductDetail-info {
+    margin-top: 30px;
+    padding-left: 0;
+  }
+
+  .ProductDetail-tabs span {
+    font-size: 14px;
+    line-height: 14px;
+  }
+
+  .ProductDetail-description {
+    padding-top: 20px;
+  }
 }
 
 @media (max-width: 767px) {
@@ -305,5 +324,103 @@
 
   .gauranteeicon-text {
     font-size: 15px;
+  }
+
+  /* Product detail */
+  .ProductDetail {
+    padding-top: 0;
+  }
+
+  .ProductDetail-card {
+    padding: 3px 10px;
+  }
+
+  .ProductDetail-input {
+    height: 48px;
+    line-height: 36px;
+  }
+
+  .ProductDetail-button {
+    margin-bottom: 16px;
+    padding: 12px 20px;
+    font-size: 18px;
+    line-height: 36px;
+  }
+
+  .ProductDetail-meta {
+    margin-top: 15px;
+  }
+
+  .ProductDetail-tabs li {
+    padding-right: 0;
+  }
+
+  .ProductDetail-tabs span {
+    padding: 0 7px 11px;
+    font-size: 11px;
+    line-height: 11px;
+  }
+}
+
+/* Product detail: sticky buy bar */
+@media (max-width: 767px) {
+  .ProductDetail-sticky-name span {
+    padding: 6px 0;
+    font-size: 14px;
+    line-height: 14px;
+  }
+
+  .ProductDetail-sticky-price {
+    font-size: 14px;
+  }
+
+  .ProductDetail-sticky-button {
+    min-width: 62%;
+    padding: 5px 8px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .ProductDetail-sticky {
+    display: none;
+  }
+}
+
+/* Product detail: image lightbox */
+@media (max-width: 576px) {
+  .ProductDetail-lightbox-stage {
+    padding: 44px 8px 71px;
+  }
+
+  .ProductDetail-lightbox-caption {
+    padding: 12px;
+  }
+
+  .ProductDetail-lightbox-arrow {
+    width: 50px;
+    padding: 31px 6px;
+  }
+}
+
+/* Checkout */
+@media (max-width: 767px) {
+  .checkout-title {
+    font-size: 22px;
+    line-height: 30.8px;
+  }
+
+  .checkout-table tbody td,
+  .checkout-table thead th {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}
+
+/* Login */
+@media (max-width: 767px) {
+  .Login-title {
+    font-size: 22px;
+    line-height: 30.8px;
   }
 }
