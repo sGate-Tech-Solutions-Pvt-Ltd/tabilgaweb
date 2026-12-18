@@ -8,7 +8,7 @@ function Home() {
           <div className="grid grid-cols-12 gap-y-5">
             <div className="col-span-4 md:col-span-3">
               <div className="homeProduct-item">
-                <Link to="#">
+                <Link to="/dvuhkamernye-holodilniki">
                   <img
                     src="/images/home/fridge.png"
                     alt=""

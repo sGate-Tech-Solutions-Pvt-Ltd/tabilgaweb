@@ -424,3 +424,84 @@
     line-height: 30.8px;
   }
 }
+
+/* Refrigerators */
+@media (max-width: 1023px) {
+  .Refrigerators-thumb {
+    width: 202px;
+  }
+
+  .Refrigerators-info {
+    padding: 20px 20px 20px 6px;
+  }
+
+  .Refrigerators-brand img {
+    width: 108px;
+  }
+
+  .Refrigerators-sidebar {
+    margin-right: 10px;
+    padding: 15px 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .Refrigerators {
+    padding-top: 30px;
+  }
+
+  .Refrigerators-title {
+    margin-bottom: 15px;
+    font-size: 22px;
+    line-height: 30.8px;
+  }
+
+  .Refrigerators-content {
+    padding-top: 0;
+  }
+
+  .Refrigerators-brand img {
+    width: 118px;
+  }
+
+  .Refrigerators-sort {
+    justify-content: stretch;
+  }
+
+  .Refrigerators-sort select {
+    width: 100%;
+  }
+
+  .Refrigerators-item {
+    margin-bottom: 25px;
+    padding: 0 0 25px;
+    border-bottom: 1px solid #e5e7e8;
+  }
+
+  .Refrigerators-thumb,
+  .Refrigerators-thumb.is-wide {
+    width: 100%;
+    max-width: 357px;
+  }
+
+  .Refrigerators-info {
+    padding: 20px 0 0;
+  }
+
+  .Refrigerators-buy {
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border-left: 0;
+  }
+
+  .Refrigerators-sidebar {
+    position: static;
+    margin: 30px 0 0;
+    padding: 0;
+  }
+
+  .Refrigerators-pagination {
+    justify-content: center;
+  }
+}
