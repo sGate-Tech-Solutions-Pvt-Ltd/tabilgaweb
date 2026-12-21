@@ -1,12 +1,17 @@
 import { Link } from "react-router";
 import {
   decodeHtml,
+  categoryLink,
+  findCategoryByName,
+  getAllTags,
   getProducts,
   priceHtml,
   productBadge,
   productLink,
+  tagPageLink,
   truncate,
   useApi,
+  useCategories,
 } from "../api/woocommerce.js";
 
 function SectionStatus({ loading, error, empty }) {
@@ -168,184 +173,74 @@ function BestSellersSection() {
   );
 }
 
+/*
+ * Home category tiles.
+ * - link: our category page (/category/:id). `categoryId` where known,
+ *   otherwise `match` finds the category by name.
+ * - tag (/products/tags): product count in the tooltip. Tags have no image,
+ *   so icons are local files. Falls back to our tag page (/tag/:id).
+ */
+const HOME_TILES = [
+  { categoryId: 52, tagId: 380, label: "Холодильники", icon: "/images/home/fridge.png" },
+  { categoryId: 100, label: "Мебель", icon: "/images/home/furniture.png" },
+  { categoryId: 101, tagId: 377, label: "Стиральные Машины", icon: "/images/home/washing-machine.png" },
+  { categoryId: 138, tagId: 304, label: "Газовые Плиты", icon: "/images/home/gas-stove.png" },
+  { categoryId: 150, tagId: 267, label: "Телевизоры", icon: "/images/home/tv.png" },
+  { categoryId: 214, tagId: 378, label: "Пылесосы", icon: "/images/home/vacuum-cleaner.png" },
+  { match: "микроволнов", tagId: 511, label: "Микроволновые печи", icon: "/images/home/microwave.png" },
+  { match: "мини духовк", tagId: 423, label: "Мини духовки", icon: "/images/home/mini-oven.png" },
+  { match: "мультиварк", tagId: 436, label: "Мультиварки", icon: "/images/home/multicooker.png" },
+  { categoryId: 431, tagId: 426, label: "Водо\u00adнагреватели", icon: "/images/home/water-heater.png" },
+  { categoryId: 517, tagId: 518, label: "Обогреватели", icon: "/images/home/heater.png" },
+  { label: "Благотвори\u00adтельность", icon: "/images/home/charity.png" },
+];
+
+function CategoryGrid() {
+  const { data: tags } = useApi(getAllTags, "tags");
+  const categories = useCategories();
+
+  return (
+    <section className="homeProduct">
+      <div className="container">
+        <div className="grid grid-cols-12 gap-y-5">
+          {HOME_TILES.map((item) => {
+            const tag = tags?.find((t) => t.id === item.tagId);
+            const category = item.categoryId
+              ? categories?.find((c) => c.id === item.categoryId)
+              : item.match && findCategoryByName(categories, item.match);
+            const to = category ? categoryLink(category) : tag ? tagPageLink(tag) : "#";
+            const isExternal = /^https?:/.test(to);
+            const title = tag ? `${decodeHtml(tag.name)} (${tag.count})` : undefined;
+
+            const content = (
+              <>
+                <img src={item.icon} alt="" width="70" height="70" />
+                <h2 className="homeProduct-title">{item.label}</h2>
+              </>
+            );
+
+            return (
+              <div key={item.label} className="col-span-4 md:col-span-3">
+                <div className="homeProduct-item">
+                  {isExternal ? (
+                    <a href={to} title={title}>{content}</a>
+                  ) : (
+                    <Link to={to} title={title}>{content}</Link>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Home() {
   return (
     <>
-      <section className="homeProduct">
-        <div className="container">
-          <div className="grid grid-cols-12 gap-y-5">
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="/dvuhkamernye-holodilniki">
-                  <img
-                    src="/images/home/fridge.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Холодильники</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/furniture.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Мебель</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/washing-machine.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Стиральные Машины</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/gas-stove.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Газовые Плиты</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/tv.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Телевизоры</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/vacuum-cleaner.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Пылесосы</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/microwave.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Микроволновые печи</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/mini-oven.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Мини духовки</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/multicooker.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Мультиварки</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/water-heater.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Водо&shy;нагреватели</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/heater.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">Обогреватели</h2>
-                </Link>
-              </div>
-            </div>
-
-            <div className="col-span-4 md:col-span-3">
-              <div className="homeProduct-item">
-                <Link to="#">
-                  <img
-                    src="/images/home/charity.png"
-                    alt=""
-                    width="70"
-                    height="70"
-                  />
-                  <h2 className="homeProduct-title">
-                    Благотвори&shy;тельность
-                  </h2>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <CategoryGrid />
 
       <ProductGridSection
         title="Новые товары в Бишкеке"

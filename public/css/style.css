@@ -2293,7 +2293,45 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   transition: 0.3s;
 }
 
+/* sub-category links on a parent category page (e.g. Електроника → shops) */
+.Refrigerators-subcats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 0 0 25px;
+  padding: 0;
+  list-style: none;
+}
+
+.Refrigerators-subcats a {
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid #e1e1e1;
+  border-radius: 4px;
+  font-weight: 700;
+  color: #3f4e5d;
+  transition: 0.3s;
+}
+
+.Refrigerators-subcats a:hover {
+  border-color: #2449ce;
+  color: #2449ce;
+}
+
+.Refrigerators-subcats span {
+  font-weight: 400;
+  color: #888;
+}
+
+button.Refrigerators-page {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 a.Refrigerators-page:hover,
+button.Refrigerators-page:hover,
 .Refrigerators-page.is-current {
   background: #3f4e5d;
   color: #fff;
