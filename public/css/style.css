@@ -855,6 +855,56 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   font-weight: 400;
 }
 
+/* Home: loading / error message for API-driven sections */
+.homeStatus {
+  margin: 0;
+  padding: 30px 0;
+  color: #a1a8b2;
+  font-size: 15px;
+  text-align: center;
+}
+
+/* Home: product tags */
+.hTagsMain {
+  padding: 20px 0;
+  background: #fff;
+  font-family: Roboto, sans-serif;
+  letter-spacing: normal;
+}
+
+.hTags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 20px 0 0;
+  list-style: none;
+}
+
+.hTags-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid #e5e7e8;
+  border-radius: 3px;
+  color: #3373b3;
+  font-size: 14px;
+  line-height: 18px;
+  text-decoration: none;
+  transition: color 0.3s, border-color 0.3s;
+}
+
+.hTags-item:hover {
+  border-color: #2449ce;
+  color: #2449ce;
+}
+
+.hTags-count {
+  color: #a1a8b2;
+  font-size: 12px;
+}
+
 /* Home: guarantee icons */
 .gauranteeicon {
   padding: 20px 0;

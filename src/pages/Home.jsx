@@ -1,4 +1,207 @@
 import { Link } from "react-router";
+import {
+  decodeHtml,
+  getProducts,
+  getProductTags,
+  priceHtml,
+  productBadge,
+  productLink,
+  truncate,
+  useApi,
+} from "../api/woocommerce.js";
+
+function SectionStatus({ loading, error, empty }) {
+  if (loading) return <p className="homeStatus">Загрузка...</p>;
+  if (error) return <p className="homeStatus">Не удалось загрузить товары.</p>;
+  if (empty) return <p className="homeStatus">Товары не найдены.</p>;
+  return null;
+}
+
+function ProductCard({ product }) {
+  const name = decodeHtml(product.name);
+  const [first, second] = product.images;
+  const badge = productBadge(product);
+  const to = productLink(product);
+
+  return (
+    <div className="hProduct-item">
+      <h5 className="hProduct-title">
+        <Link to={to} title={name}>
+          {truncate(name)}
+        </Link>
+      </h5>
+      <div className="hProduct-image">
+        <Link to={to}>
+          {first && (
+            <img
+              src={first.src}
+              srcSet={first.srcset}
+              sizes="(max-width: 768px) 100vw, 300px"
+              alt={first.alt || name}
+              width="600"
+              height="600"
+              loading="lazy"
+            />
+          )}
+          {second && (
+            <img
+              src={second.src}
+              srcSet={second.srcset}
+              sizes="(max-width: 768px) 100vw, 300px"
+              alt=""
+              width="600"
+              height="600"
+              loading="lazy"
+            />
+          )}
+        </Link>
+        {badge && <span className="hProduct-badge">{badge}</span>}
+      </div>
+      <p
+        className="hProduct-price"
+        dangerouslySetInnerHTML={{ __html: priceHtml(product) }}
+      />
+    </div>
+  );
+}
+
+function ProductGridSection({ title, params }) {
+  const key = JSON.stringify(params);
+  const { data, loading, error } = useApi(
+    (signal) => getProducts(params, signal),
+    key,
+  );
+
+  return (
+    <section className="hProductMain">
+      <div className="container">
+        <div className="tittleCommon">
+          <h2>{title}</h2>
+        </div>
+
+        <SectionStatus loading={loading} error={error} empty={data?.length === 0} />
+
+        {data?.length > 0 && (
+          <div className="hProductinn">
+            <div className="grid grid-cols-12">
+              {data.map((product) => (
+                <div
+                  key={product.id}
+                  className="col-span-12 md:col-span-4 lg:col-span-3"
+                >
+                  <ProductCard product={product} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function SmallProductItem({ product }) {
+  const name = decodeHtml(product.name);
+  const image = product.images[0];
+  const to = productLink(product);
+
+  return (
+    <div className="hsmallP-item">
+      {image && (
+        <Link to={to}>
+          <img
+            className="hsmallP-image"
+            src={image.thumbnail}
+            alt={image.alt || name}
+            width="300"
+            height="300"
+            loading="lazy"
+          />
+        </Link>
+      )}
+      <div className="hsmallP-content">
+        <h5 className="hsmallP-title">
+          <Link to={to}>{name}</Link>
+        </h5>
+        <p
+          className="hsmallP-price"
+          dangerouslySetInnerHTML={{ __html: priceHtml(product) }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function BestSellersSection() {
+  const { data, loading, error } = useApi(
+    (signal) =>
+      getProducts({ per_page: 6, orderby: "popularity", order: "desc" }, signal),
+    "bestsellers",
+  );
+
+  // 3 columns × 2 items, same layout as the original design
+  const columns = data ? [data.slice(0, 2), data.slice(2, 4), data.slice(4, 6)] : [];
+
+  return (
+    <section className="hsmallMain">
+      <div className="container">
+        <div className="tittleCommon">
+          <h2>Самые продаваемые товары 2025 – Бишкек</h2>
+        </div>
+
+        <SectionStatus loading={loading} error={error} empty={data?.length === 0} />
+
+        {data?.length > 0 && (
+          <div className="hsmallInner">
+            <div className="grid grid-cols-12 gap-x-7.5 gap-y-5">
+              {columns.map((items, i) => (
+                <div key={i} className="col-span-12 md:col-span-4">
+                  {items.map((product) => (
+                    <SmallProductItem key={product.id} product={product} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function TagsSection() {
+  const { data, loading, error } = useApi(
+    (signal) => getProductTags({ per_page: 100 }, signal),
+    "tags",
+  );
+
+  const tags = (data || []).filter((tag) => tag.count > 0);
+
+  return (
+    <section className="hTagsMain">
+      <div className="container">
+        <div className="tittleCommon">
+          <h2>Популярные метки</h2>
+        </div>
+
+        <SectionStatus loading={loading} error={error} empty={data && tags.length === 0} />
+
+        {tags.length > 0 && (
+          <ul className="hTags-list">
+            {tags.map((tag) => (
+              <li key={tag.id}>
+                <Link to={`/product-tag/${tag.slug}`} className="hTags-item">
+                  {decodeHtml(tag.name)}
+                  <span className="hTags-count">{tag.count}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function Home() {
   return (
@@ -179,715 +382,19 @@ function Home() {
         </div>
       </section>
 
-      <section className="hProductMain">
-        <div className="container">
-          <div className="tittleCommon">
-            <h2>Новые товары в Бишкеке</h2>
-          </div>
+      <ProductGridSection
+        title="Новые товары в Бишкеке"
+        params={{ per_page: 12, orderby: "date", order: "desc" }}
+      />
 
-          <div className="hProductinn">
-            <div className="grid grid-cols-12">
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">
-                      🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                      Changan...
-                    </Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/lotereya-2027-4x3-kg.jpg"
-                        alt="Лотерея-2027"
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/lotereya-2027-4x3-ru.jpg"
-                        alt=""
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                    </Link>
-                  </div>
-                  <p className="hProduct-price">0.00сом</p>
-                </div>
-              </div>
+      <ProductGridSection
+        title="Товары со скидкой"
+        params={{ on_sale: true, per_page: 12 }}
+      />
 
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">
-                      🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                      Changan...
-                    </Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/lotereya-2027-4x3-kg.jpg"
-                        alt="Лотерея-2027"
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/lotereya-2027-4x3-ru.jpg"
-                        alt=""
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                    </Link>
-                  </div>
-                  <p className="hProduct-price">0.00сом</p>
-                </div>
-              </div>
+      <BestSellersSection />
 
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">
-                      🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                      Changan...
-                    </Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/lotereya-2027-4x3-kg.jpg"
-                        alt="Лотерея-2027"
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/lotereya-2027-4x3-ru.jpg"
-                        alt=""
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                    </Link>
-                  </div>
-                  <p className="hProduct-price">0.00сом</p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Кухонный гарнитур «Габриэлла» (new)</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/kitchen-gabriella-1.jpg"
-                        alt="Кухонный гарнитур Габриэлла (new)"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/kitchen-gabriella-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>95,000.00сом</del>
-                    85,000.00сом – 93,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Диван угловой «Дэлано» (2026) с лежаком</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/sofa-delano-1.jpg"
-                        alt="Диван угловой Дэлано (2026) с лежаком"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/sofa-delano-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>39,000.00сом</del>
-                    35,000.00сом – 37,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Дамский столик «Вива» (2026)</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/table-viva-1.jpg"
-                        alt="Дамский столик Вива (2026)"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/table-viva-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>17,000.00сом</del>
-                    13,000.00сом – 15,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Стол со стульями «Наима»</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/table-naima-1.jpg"
-                        alt="Стол со стульями Наима"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/table-naima-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>56,000.00сом</del>
-                    46,000.00сом – 54,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Стол со стульями «Йонса»</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/table-yonsa-1.jpg"
-                        alt="Стол со стульями Йонса"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/table-yonsa-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>56,000.00сом</del>
-                    46,000.00сом – 54,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Витринный холодильник KLEO на...</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/vitrinnii-holodilnik-kleo-na-800-litrov-1.jpg"
-                        alt="Витринный холодильник KLEO на 800 литров"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/vitrinnii-holodilnik-kleo-na-800-litrov-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>160,000.00сом</del>
-                    135,000.00сом – 140,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Тумба «Диора» (имитация камина)</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/tumba-diora-imitacija-kamina-1.jpg"
-                        alt="Тумба Диора (имитация камина)"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/tumba-diora-imitacija-kamina-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>60,000.00сом</del>
-                    48,000.00сом – 51,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Стиральная машина Samsung 6...</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/stiralnaja-mashina-samsung-6-kg-2-1.jpg"
-                        alt="Стиральная машина Samsung WF60F1R2F2W 6 кг"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/stiralnaja-mashina-samsung-6-kg-2-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Распродано</span>
-                  </div>
-                  <p className="hProduct-price">0.00сом</p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">
-                      Электрическая варочная поверхность Gefest
-                    </Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/jelektricheskaja-varochnaja-poverhnost-gefest-1.jpg"
-                        alt="Электрическая варочная поверхность Gefest"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/jelektricheskaja-varochnaja-poverhnost-gefest-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>22,500.00сом</del>
-                    15,500.00сом – 17,500.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">
-                      Конвекторный обогреватель Atlas мощностью...
-                    </Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/konvektornii-obogrevatel-atlas-moschnostyu-2000-vt-1.jpg"
-                        alt="Конвекторный обогреватель Atlas мощностью 2000 Вт"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/konvektornii-obogrevatel-atlas-moschnostyu-2000-vt-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>8,000.00сом</del>
-                    5,200.00сом – 6,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Холодильник двухкамерный OViO 432...</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/Холодильник-двухкамерный-OViO-432-литра-1.jpg"
-                        alt="Конвекторный обогреватель Atlas мощностью 2000 Вт"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/Холодильник-двухкамерный-OViO-432-литра-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>58,000.00сом</del>
-                    50,000.00сом – 53,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Спальный гарнитур «Камила»</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/spalnyj-garnitur-kamila-1.jpg"
-                        alt="Спальный гарнитур Камила"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/spalnyj-garnitur-kamila-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>55,000.00сом</del>
-                    47,000.00сом – 50,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">
-                      Конвекторный обогреватель Техномир мощностью...
-                    </Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/konvektornyj-obogrevatel-tehnomir-moshhnostju-2200-vt-1.jpg"
-                        alt="Конвекторный обогреватель Техномир мощностью 2200 Вт"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/konvektornyj-obogrevatel-tehnomir-moshhnostju-2200-vt-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>7,800.00сом</del>
-                    4,800.00сом – 5,800.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Спальный гарнитур «Рим» (new)</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/spalnii-garnitur-rim-new-1.jpg"
-                        alt="Спальный гарнитур Рим (new)"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/spalnii-garnitur-rim-new-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>110,000.00сом</del>
-                    95,000.00сом – 100,000.00сом
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">Водонагреватель Blesk на 80...</Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/vodonagrevatel-blesk-na-80-litrov-1.jpg"
-                        alt="Водонагреватель Blesk на 80 литров"
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/vodonagrevatel-blesk-na-80-litrov-2.jpg"
-                        alt=""
-                        width="600"
-                        height="600"
-                        loading="lazy"
-                      />
-                    </Link>
-                    <span className="hProduct-badge">Скидка</span>
-                  </div>
-                  <p className="hProduct-price">
-                    <del>17,500.00сом</del>
-                    10,500.00сом – 12,500.00сом
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="hsmallMain">
-        <div className="container">
-          <div className="tittleCommon">
-            <h2>Самые продаваемые товары 2025 – Бишкек</h2>
-          </div>
-
-          <div className="hsmallInner">
-            <div className="grid grid-cols-12 gap-x-7.5 gap-y-5">
-              <div className="col-span-12 md:col-span-4">
-                <div className="hsmallP-item">
-                  <img
-                    className="hsmallP-image"
-                    src="/images/products/lottery-1.jpg"
-                    alt="Лотерея-2027"
-                    width="600"
-                    height="450"
-                    loading="lazy"
-                  />
-                  <div className="hsmallP-content">
-                    <h5 className="hsmallP-title">
-                      <Link to="#">
-                        🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                        Changan...
-                      </Link>
-                    </h5>
-                    <p className="hsmallP-price">0.00сом</p>
-                  </div>
-                </div>
-
-                <div className="hsmallP-item">
-                  <img
-                    className="hsmallP-image"
-                    src="/images/products/lottery-1.jpg"
-                    alt="Лотерея-2027"
-                    width="600"
-                    height="450"
-                    loading="lazy"
-                  />
-                  <div className="hsmallP-content">
-                    <h5 className="hsmallP-title">
-                      <Link to="#">
-                        🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                        Changan...
-                      </Link>
-                    </h5>
-                    <p className="hsmallP-price">0.00сом</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4">
-                <div className="hsmallP-item">
-                  <img
-                    className="hsmallP-image"
-                    src="/images/products/fridge-biryusa-295.jpg"
-                    alt="Холодильник двухкамерный Бирюса 295 литров"
-                    width="300"
-                    height="300"
-                    loading="lazy"
-                  />
-                  <div className="hsmallP-content">
-                    <h5 className="hsmallP-title">
-                      <Link to="#">
-                        Холодильник двухкамерный Бирюса 295 литров
-                      </Link>
-                    </h5>
-                    <p className="hsmallP-price">
-                      <del>33,000.00сом</del>
-                      26,000.00сом – 28,000.00сом
-                    </p>
-                  </div>
-                </div>
-
-                <div className="hsmallP-item">
-                  <img
-                    className="hsmallP-image"
-                    src="/images/products/tumba-rauma.jpg"
-                    alt="Тумба «Раума»"
-                    width="300"
-                    height="300"
-                    loading="lazy"
-                  />
-                  <div className="hsmallP-content">
-                    <h5 className="hsmallP-title">
-                      <Link to="#">Тумба «Раума»</Link>
-                    </h5>
-                    <p className="hsmallP-price">
-                      <del>27,000.00сом</del>
-                      20,000.00сом – 22,000.00сом
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4">
-                <div className="hsmallP-item">
-                  <img
-                    className="hsmallP-image"
-                    src="/images/products/lottery-1.jpg"
-                    alt="Лотерея-2027"
-                    width="600"
-                    height="450"
-                    loading="lazy"
-                  />
-                  <div className="hsmallP-content">
-                    <h5 className="hsmallP-title">
-                      <Link to="#">
-                        🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                        Changan...
-                      </Link>
-                    </h5>
-                    <p className="hsmallP-price">0.00сом</p>
-                  </div>
-                </div>
-
-                <div className="hsmallP-item">
-                  <img
-                    className="hsmallP-image"
-                    src="/images/products/lottery-1.jpg"
-                    alt="Лотерея-2027"
-                    width="600"
-                    height="450"
-                    loading="lazy"
-                  />
-                  <div className="hsmallP-content">
-                    <h5 className="hsmallP-title">
-                      <Link to="#">
-                        🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                        Changan...
-                      </Link>
-                    </h5>
-                    <p className="hsmallP-price">0.00сом</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <TagsSection />
 
       <section className="gauranteeicon">
         <div className="container">
