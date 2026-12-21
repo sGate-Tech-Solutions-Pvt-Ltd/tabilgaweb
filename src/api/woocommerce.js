@@ -2,33 +2,170 @@ import { useEffect, useState } from "react";
 
 const API_BASE = "https://www.tabilga.kg/wp-json/wc/store";
 
-async function request(path, params = {}, signal) {
+/*
+ * Flattens nested params the way WordPress (PHP) reads them:
+ * { attributes: [{ attribute: "pa_x", term_id: [1, 2] }] }
+ *   → attributes[0][attribute]=pa_x&attributes[0][term_id][0]=1&attributes[0][term_id][1]=2
+ */
+function appendParams(searchParams, value, key) {
+  if (value === undefined || value === null || value === "") return;
+  if (Array.isArray(value)) {
+    value.forEach((v, i) => appendParams(searchParams, v, `${key}[${i}]`));
+  } else if (typeof value === "object") {
+    Object.entries(value).forEach(([k, v]) => appendParams(searchParams, v, `${key}[${k}]`));
+  } else {
+    searchParams.append(key, value);
+  }
+}
+
+async function fetchJson(path, params = {}, signal) {
   const url = new URL(`${API_BASE}${path}`);
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) url.searchParams.set(key, value);
-  });
+  Object.entries(params).forEach(([key, value]) => appendParams(url.searchParams, value, key));
 
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
-  return res.json();
+  return { data: await res.json(), headers: res.headers };
+}
+
+async function request(path, params, signal) {
+  return (await fetchJson(path, params, signal)).data;
 }
 
 export const getProducts = (params, signal) => request("/products", params, signal);
 
 /**
+ * Products plus paging info (X-WP-Total / X-WP-TotalPages headers).
+ * Useful params: category, page, per_page, orderby, order,
+ * min_price / max_price (in minor units, i.e. сом × 100),
+ * attributes: [{ attribute: "pa_fridges_brand", term_id: [..], operator: "in" }]
+ */
+export async function getProductsPage(params, signal) {
+  const { data, headers } = await fetchJson("/products", params, signal);
+  return {
+    products: data,
+    total: Number(headers.get("X-WP-Total")) || data.length,
+    totalPages: Number(headers.get("X-WP-TotalPages")) || 1,
+  };
+}
+
+/**
+ * /products/collection-data: price range and per-term counts for a product set.
+ * taxonomies → attribute_counts: [{ term: <term id>, count }]
+ */
+export function getCollectionData({ category, tag, taxonomies = [] }, signal) {
+  return request(
+    "/products/collection-data",
+    {
+      category,
+      tag,
+      calculate_price_range: true,
+      calculate_stock_status_counts: true, // → stock_status_counts: [{ status, count }]
+      calculate_attribute_counts: taxonomies.map((taxonomy) => ({ taxonomy, query_type: "or" })),
+    },
+    signal,
+  );
+}
+
+// The Store API caps per_page at 100, so walk every page.
+async function getAllPages(path, signal) {
+  const all = [];
+  for (let page = 1; ; page++) {
+    const batch = await request(path, { per_page: 100, page }, signal);
+    all.push(...batch);
+    if (batch.length < 100) return all;
+  }
+}
+
+/*
+ * Data that never changes during a visit is fetched once and shared
+ * (header menu, home grid and category page all need the category list).
+ */
+const cache = new Map();
+function once(key, load) {
+  if (!cache.has(key)) {
+    cache.set(key, load().catch((error) => {
+      cache.delete(key); // allow a retry after a failure
+      throw error;
+    }));
+  }
+  return cache.get(key);
+}
+
+// Categories carry an `image` object ({ src, thumbnail, alt, ... }).
+// Note: the API ignores ?parent=, so filter children with categoryChildren().
+export const getAllCategories = () => once("categories", () => getAllPages("/products/categories"));
+
+// { id, name, taxonomy: "pa_fridges_brand", type, order, has_archives, count }
+export const getAttributes = () => once("attributes", () => request("/products/attributes"));
+
+// { id, name, slug, description, parent, count }
+export const getAttributeTerms = (attributeId) =>
+  once(`terms:${attributeId}`, () => getAllPages(`/products/attributes/${attributeId}/terms`));
+
+export function useCategories() {
+  return useApi(getAllCategories, "categories").data;
+}
+
+export function categoryChildren(categories, parentId) {
+  return (categories || []).filter((c) => c.parent === parentId);
+}
+
+// Parent chain, root first: [root, ..., category]
+export function categoryTrail(categories, category) {
+  const byId = new Map((categories || []).map((c) => [c.id, c]));
+  const trail = [];
+  for (let c = category; c; c = byId.get(c.parent)) trail.unshift(c);
+  return trail;
+}
+
+/*
+ * Finds a category by (part of) its name, e.g. "микроволнов".
+ * Several categories can share a name, so the one with most products wins.
+ */
+export function findCategoryByName(categories, text) {
+  const needle = text.toLowerCase();
+  return (categories || [])
+    .filter((c) => decodeHtml(c.name).toLowerCase().includes(needle))
+    .sort((a, b) => b.count - a.count)[0] ?? null;
+}
+
+export const categoryLink = (category) => `/category/${category.id}`;
+
+// Product list for a tag: /products?tag=ID (same page component as categories)
+export const tagPageLink = (tag) => `/tag/${tag.id}`;
+
+// Store API prices are integers in minor units (currency_minor_unit, 2 → сом × 100).
+export const fromMinor = (value, minorUnit = 2) => Number(value) / 10 ** minorUnit;
+export const toMinor = (value, minorUnit = 2) => Math.round(Number(value) * 10 ** minorUnit);
+
+// Tags: { id, name, slug, description, parent, count }. No image, no permalink.
+export const getAllTags = () => once("tags", () => getAllPages("/products/tags"));
+
+// WooCommerce's default tag archive URL (slug comes back percent-encoded).
+export function tagLink(tag) {
+  return `https://www.tabilga.kg/product-tag/${tag.slug}/`;
+}
+
+/**
  * Fetches data on mount (and whenever `key` changes).
  * `fetcher` receives an AbortSignal so stale requests are cancelled.
+ * Pass `key = null` to wait (e.g. until the data the request depends on is loaded).
  */
 export function useApi(fetcher, key) {
   const [state, setState] = useState({ data: null, loading: true, error: null });
 
   useEffect(() => {
+    if (key === null) return undefined;
     const controller = new AbortController();
+    // keep the previous data visible while the next request runs
+    setState((s) => ({ ...s, loading: true, error: null }));
 
     fetcher(controller.signal)
-      .then((data) => setState({ data, loading: false, error: null }))
+      .then((data) => {
+        if (!controller.signal.aborted) setState({ data, loading: false, error: null });
+      })
       .catch((error) => {
-        if (error.name !== "AbortError") setState({ data: null, loading: false, error });
+        if (!controller.signal.aborted) setState({ data: null, loading: false, error });
       });
 
     return () => controller.abort();

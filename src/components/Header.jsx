@@ -1,6 +1,29 @@
 import { Link, NavLink } from "react-router";
 import useDropdown from "../hooks/useDropdown.js";
 import logo from "../../public/images/tabilga-logo.png";
+import { categoryLink, findCategoryByName, useCategories } from "../api/woocommerce.js";
+
+/*
+ * Catalog menu. Links go to /category/:id. `id` is the WooCommerce category id;
+ * where it isn't known, `match` finds the category by name at runtime.
+ */
+const CATALOG_MENU = [
+  { id: 52, label: "Холодильники", icon: "/images/catalog/fridge.png" },
+  { id: 100, label: "Мебель", icon: "/images/catalog/sofa.png" },
+  { id: 101, label: "Стиральные Машины", icon: "/images/catalog/washing-machine.png" },
+  { id: 138, label: "Газовые Плиты", icon: "/images/catalog/stove.png" },
+  { id: 150, label: "Телевизоры", icon: "/images/catalog/tv.png" },
+  { id: 214, label: "Пылесосы", icon: "/images/catalog/vacuum-cleaner.png" },
+  { match: "мультиварк", label: "Мультиварки", icon: "/images/catalog/multicooker.png" },
+  { match: "микроволнов", label: "Микроволновые печи", icon: "/images/catalog/microwave.png" },
+  { match: "мини духовк", label: "Мини духовки", icon: "/images/catalog/oven.png" },
+  { match: "вытяжк", label: "Вытяжки", icon: "/images/catalog/hood.jpg" },
+  { id: 112, label: "Кондиционеры" },
+  { id: 517, label: "Обогреватели", icon: "/images/catalog/heater.png" },
+  // parents: open a page listing their sub-categories (shops), then products
+  { id: 457, label: "Магазины электроники" },
+  { id: 309, label: "Магазины мебели" },
+];
 
 const menuLinkClass = ({ isActive }) =>
   isActive ? "header-menu-link is-active" : "header-menu-link";
@@ -8,7 +31,7 @@ const menuLinkClass = ({ isActive }) =>
 function Header() {
   const catalog = useDropdown();
   const cart = useDropdown();
-
+  const categories = useCategories();
   return (
     <header className="header">
       <div className="header-top">
@@ -241,130 +264,21 @@ function Header() {
                     aria-label="Каталог"
                   >
                     <ul>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/fridge.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Холодильники
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/sofa.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Мебель
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/washing-machine.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Стиральные Машины
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/stove.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Газовые Плиты
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/tv.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Телевизоры
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/vacuum-cleaner.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Пылесосы
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/multicooker.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Мультиварки
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/microwave.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Микроволновые печи
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/oven.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Мини духовки
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/hood.jpg"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Вытяжки
-                        </Link>
-                      </li>
-                      <li>
-                        <Link to="#">Кондиционеры</Link>
-                      </li>
-                      <li>
-                        <Link to="#">
-                          <img
-                            src="/images/catalog/heater.png"
-                            alt=""
-                            width="25"
-                            height="25"
-                          />
-                          Обогреватели
-                        </Link>
-                      </li>
+                      {CATALOG_MENU.map((item) => {
+                        const category = item.id
+                          ? categories?.find((c) => c.id === item.id)
+                          : findCategoryByName(categories, item.match);
+                        return (
+                          <li key={item.label}>
+                            <Link to={category ? categoryLink(category) : "#"} onClick={catalog.close}>
+                              {item.icon && (
+                                <img src={item.icon} alt="" width="25" height="25" />
+                              )}
+                              {item.label}
+                            </Link>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </nav>
                 </div>

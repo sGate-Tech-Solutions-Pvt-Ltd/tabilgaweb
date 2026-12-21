@@ -32,7 +32,9 @@ function useDropdown() {
     setOpen((current) => isMouse || !current)
   }
 
-  return { open, ref, handleHover, handleClick }
+  const close = () => setOpen(false)
+
+  return { open, ref, handleHover, handleClick, close }
 }
 
 export default useDropdown

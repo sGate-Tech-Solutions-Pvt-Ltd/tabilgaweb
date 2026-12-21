@@ -19,6 +19,7 @@ import Lotereya from "./components/Lotereya.jsx";
 import LotereyaDetails from "./components/LotereyaDetails.jsx";
 import SearchPage from "./components/SearchPage.jsx";
 
+import CategoryPage from "./pages/CategoryPage.jsx";
 
 import './App.css'
 
@@ -47,6 +48,9 @@ function App() {
   <Route path="LotereyaDetails" element={<LotereyaDetails />} />
   <Route path="SearchPage" element={<SearchPage />} />
         
+        <Route path="category/:id" element={<CategoryPage />} />
+        <Route path="tag/:id" element={<CategoryPage type="tag" />} />
+        {/* /dvuhkamernye-holodilniki stays on main's Refrigerators page; dynamic version: /category/52 */}
       </Route>
     </Routes>
   )
