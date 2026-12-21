@@ -11,7 +11,7 @@ import './App.css'
 
 function App() {
   return (
-    <Routes>
+    <Routes> 
       <Route element={<MainLayout />}>
         <Route index element={<Home />} />
         <Route path="product-details" element={<ProductDetails />} />
