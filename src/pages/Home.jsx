@@ -2,7 +2,6 @@ import { Link } from "react-router";
 import {
   decodeHtml,
   getProducts,
-  getProductTags,
   priceHtml,
   productBadge,
   productLink,
@@ -163,40 +162,6 @@ function BestSellersSection() {
               ))}
             </div>
           </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function TagsSection() {
-  const { data, loading, error } = useApi(
-    (signal) => getProductTags({ per_page: 100 }, signal),
-    "tags",
-  );
-
-  const tags = (data || []).filter((tag) => tag.count > 0);
-
-  return (
-    <section className="hTagsMain">
-      <div className="container">
-        <div className="tittleCommon">
-          <h2>Популярные метки</h2>
-        </div>
-
-        <SectionStatus loading={loading} error={error} empty={data && tags.length === 0} />
-
-        {tags.length > 0 && (
-          <ul className="hTags-list">
-            {tags.map((tag) => (
-              <li key={tag.id}>
-                <Link to={`/product-tag/${tag.slug}`} className="hTags-item">
-                  {decodeHtml(tag.name)}
-                  <span className="hTags-count">{tag.count}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
         )}
       </div>
     </section>
@@ -393,8 +358,6 @@ function Home() {
       />
 
       <BestSellersSection />
-
-      <TagsSection />
 
       <section className="gauranteeicon">
         <div className="container">

@@ -14,8 +14,6 @@ async function request(path, params = {}, signal) {
 }
 
 export const getProducts = (params, signal) => request("/products", params, signal);
-export const getProductTags = (params, signal) =>
-  request("/products/tags", params, signal);
 
 /**
  * Fetches data on mount (and whenever `key` changes).
