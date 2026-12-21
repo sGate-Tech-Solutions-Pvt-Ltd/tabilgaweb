@@ -22,7 +22,7 @@ function Home() {
 
             <div className="col-span-4 md:col-span-3">
               <div className="homeProduct-item">
-                <Link to="#">
+                <Link to="/Mebel">
                   <img
                     src="/images/home/furniture.png"
                     alt=""
@@ -162,7 +162,7 @@ function Home() {
 
             <div className="col-span-4 md:col-span-3">
               <div className="homeProduct-item">
-                <Link to="#">
+                <Link to="/charity">
                   <img
                     src="/images/home/charity.png"
                     alt=""
@@ -187,95 +187,7 @@ function Home() {
 
           <div className="hProductinn">
             <div className="grid grid-cols-12">
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">
-                      🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                      Changan...
-                    </Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/lotereya-2027-4x3-kg.jpg"
-                        alt="Лотерея-2027"
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/lotereya-2027-4x3-ru.jpg"
-                        alt=""
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                    </Link>
-                  </div>
-                  <p className="hProduct-price">0.00сом</p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">
-                      🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                      Changan...
-                    </Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/lotereya-2027-4x3-kg.jpg"
-                        alt="Лотерея-2027"
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/lotereya-2027-4x3-ru.jpg"
-                        alt=""
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                    </Link>
-                  </div>
-                  <p className="hProduct-price">0.00сом</p>
-                </div>
-              </div>
-
-              <div className="col-span-12 md:col-span-4 lg:col-span-3">
-                <div className="hProduct-item">
-                  <h5 className="hProduct-title">
-                    <Link to="/product-details">
-                      🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых
-                      Changan...
-                    </Link>
-                  </h5>
-                  <div className="hProduct-image">
-                    <Link to="/product-details">
-                      <img
-                        src="/images/products/lotereya-2027-4x3-kg.jpg"
-                        alt="Лотерея-2027"
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                      <img
-                        src="/images/products/lotereya-2027-4x3-ru.jpg"
-                        alt=""
-                        width="600"
-                        height="450"
-                        loading="lazy"
-                      />
-                    </Link>
-                  </div>
-                  <p className="hProduct-price">0.00сом</p>
-                </div>
-              </div>
+          
 
               <div className="col-span-12 md:col-span-4 lg:col-span-3">
                 <div className="hProduct-item">
