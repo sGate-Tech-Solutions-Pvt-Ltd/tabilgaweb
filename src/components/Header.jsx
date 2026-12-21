@@ -1,6 +1,9 @@
-import { Link } from "react-router";
+import { Link, NavLink } from "react-router";
 import useDropdown from "../hooks/useDropdown.js";
 import logo from "../../public/images/tabilga-logo.png";
+
+const menuLinkClass = ({ isActive }) =>
+  isActive ? "header-menu-link is-active" : "header-menu-link";
 
 function Header() {
   const catalog = useDropdown();
@@ -372,22 +375,22 @@ function Header() {
               <nav className="header-menu" aria-label="Главное меню">
                 <ul>
                   <li>
-                    <Link to="#">Доставка</Link>
+                    <NavLink to="/Dostavka" className={menuLinkClass}>Доставка</NavLink>
                   </li>
                   <li>
-                    <Link to="#">Цены</Link>
+                    <NavLink to="/Tseny" className={menuLinkClass}>Цены</NavLink>
                   </li>
                   <li>
-                    <Link to="#">Оплата</Link>
+                    <NavLink to="/Oplata" className={menuLinkClass}>Оплата</NavLink>
                   </li>
                   <li>
-                    <Link to="#">Контакты</Link>
+                    <NavLink to="/kontakty" className={menuLinkClass}>Контакты</NavLink>
                   </li>
                   <li>
-                    <Link to="#">Аренда</Link>
+                    <NavLink to="/arenda" className={menuLinkClass}>Аренда</NavLink>
                   </li>
                   <li>
-                    <Link to="#">Лотерея</Link>
+                    <NavLink to="/Lotereya" className={menuLinkClass}>Лотерея</NavLink>
                   </li>
                 </ul>
               </nav>

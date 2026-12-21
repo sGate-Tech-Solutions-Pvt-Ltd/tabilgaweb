@@ -112,7 +112,7 @@ function Footer() {
                 </div>
 
                 <div className="footer-about">
-                  <Link to="#">О компании</Link>
+                  <Link to="/AboutCompany">О компании</Link>
                 </div>
 
                 <div className="footer-mobile-login">
@@ -154,7 +154,7 @@ function Footer() {
         </Link>
       </footer>
 
-      <Link to="" target="_blank">
+      <Link to="" target="_blank" className="sitname">
         <img src="/" border="0" alt="WWW.NET.KG" width="125" height="31" />
       </Link>
     </>

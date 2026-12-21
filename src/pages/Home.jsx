@@ -190,7 +190,7 @@ function Home() {
 
             <div className="col-span-4 md:col-span-3">
               <div className="homeProduct-item">
-                <Link to="#">
+                <Link to="/Mebel">
                   <img
                     src="/images/home/furniture.png"
                     alt=""
@@ -330,7 +330,7 @@ function Home() {
 
             <div className="col-span-4 md:col-span-3">
               <div className="homeProduct-item">
-                <Link to="#">
+                <Link to="/charity">
                   <img
                     src="/images/home/charity.png"
                     alt=""
