@@ -274,7 +274,7 @@ function Header() {
                               {item.icon && (
                                 <img src={item.icon} alt="" width="25" height="25" />
                               )}
-                              {item.label}
+                              <span className="header-catalog-label">{item.label}</span>
                             </Link>
                           </li>
                         );

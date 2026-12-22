@@ -2,6 +2,16 @@ a, h1 a:hover, h2 a:hover, h3 a:hover, h4 a:hover, h5 a:hover, h6 a:hover {
 	color: #2449ce;
 }
 
+/* First letter always capital (also when Chrome translates the page) */
+.homeProduct-title::first-letter,
+.header-catalog-label::first-letter {
+  text-transform: uppercase;
+}
+
+.header-catalog-label {
+  display: inline-block; /* ::first-letter needs a block/inline-block box */
+}
+
 .container{
 max-width: 1200px;margin: 0 auto;padding: 0 15px;
 }
@@ -1368,9 +1378,19 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   color: #8a9099;
 }
 
+/* price_html from the API: <del>old</del> <ins>new</ins>, amounts in inner <span>s */
 .ProductDetail-related-price del,
-.ProductDetail-related-price span {
+.ProductDetail-related-price ins {
   display: block;
+  text-decoration-line: line-through;
+}
+
+.ProductDetail-related-price ins {
+  text-decoration: none;
+}
+
+.ProductDetail-related-price span {
+  display: inline;
 }
 
 .ProductDetail-related-arrow {
@@ -2386,6 +2406,49 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   letter-spacing: 0.15px;
   color: #3f4e5d;
   transition: 0.3s;
+}
+
+/* sub-category tiles on a category page (as on tabilga.kg/mebel/) */
+.Refrigerators-subcat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px 10px;
+  margin: 15px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .Refrigerators-subcat-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.Refrigerators-subcat-grid a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  color: #000;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.Refrigerators-subcat-grid img {
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+  transition: opacity 0.3s;
+}
+
+.Refrigerators-subcat-grid a:hover img {
+  opacity: 0.8;
+}
+
+.Refrigerators-subcat-grid strong {
+  font-weight: 700;
 }
 
 /* sub-category links on a parent category page (e.g. Електроника → shops) */
