@@ -1,19 +1,16 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import {
   decodeHtml,
-  categoryLink,
-  findCategoryByName,
-  getAllTags,
   getProducts,
+  getRandomOnSale,
   priceHtml,
   productBadge,
   productLink,
-  shuffleWithSeed,
   truncate,
+  truncateWords,
   useApi,
-  useCategories,
 } from "../api/woocommerce.js";
+import { getLiveHomeIds, getProductsByIds } from "../api/liveHome.js";
 
 function SectionStatus({ loading, error, empty }) {
   if (loading) return <p className="homeStatus">Загрузка...</p>;
@@ -70,31 +67,53 @@ function ProductCard({ product }) {
   );
 }
 
-function NewProductsSection({ title, dateCount = 8, poolSize = 40, featuredCount = 10 }) {
-  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
-
-  const newest = useApi(
-    (signal) => getProducts({ per_page: dateCount, orderby: "date", order: "desc" }, signal),
-    "new-products",
-  );
-
-  const pool = useApi(
-    (signal) =>
-      getProducts({ per_page: poolSize, orderby: "popularity", order: "desc" }, signal),
-    `featured-${seed}`,
-  );
-
-  const loading = newest.loading || pool.loading;
-  const error = newest.error || pool.error;
-
-  let shown = null;
-  if (newest.data && pool.data) {
-    const usedIds = new Set(newest.data.map((p) => p.id));
-    const extra = shuffleWithSeed(pool.data, seed)
-      .filter((p) => !usedIds.has(p.id))
-      .slice(0, featuredCount);
-    shown = [...newest.data, ...extra];
+/*
+ * Products for a home block: exactly what tabilga.kg shows in it right now
+ * (read from the live page, see liveHome.js). If the live page can't be read
+ * (no /live-home proxy), build the block the same way the live site does.
+ */
+async function liveOr(block, minCount, fallback, signal) {
+  try {
+    const ids = (await getLiveHomeIds())[block];
+    if (ids.length >= minCount) {
+      const products = await getProductsByIds(ids, signal);
+      if (products.length >= minCount) return products;
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+    // fall through to the fallback
   }
+  return fallback(signal);
+}
+
+// newest `count` by date + `randomCount` random discounted ones, no repeats
+async function newestPlusRandom(count, randomCount, signal) {
+  const [newest, random] = await Promise.all([
+    getProducts({ per_page: count, orderby: "date", order: "desc" }, signal),
+    getRandomOnSale(randomCount, signal, 4),
+  ]);
+  const used = new Set(newest.map((p) => p.id));
+  return { newest, random: random.filter((p) => !used.has(p.id)).slice(0, randomCount) };
+}
+
+/*
+ * "Новые товары в Бишкеке", as on tabilga.kg: the 8 newest products by date,
+ * then 10 random discounted products (the site draws them and caches the page).
+ */
+function NewProductsSection({ title, dateCount = 8, extraCount = 10 }) {
+  const { data: shown, loading, error } = useApi(
+    (signal) =>
+      liveOr(
+        "newProducts",
+        dateCount,
+        async (s) => {
+          const { newest, random } = await newestPlusRandom(dateCount, extraCount, s);
+          return [...newest, ...random];
+        },
+        signal,
+      ),
+    "home-new-products",
+  );
 
   return (
     <section className="hProductMain">
@@ -103,14 +122,14 @@ function NewProductsSection({ title, dateCount = 8, poolSize = 40, featuredCount
           <h2>{title}</h2>
         </div>
 
-        <SectionStatus loading={loading} error={error} empty={shown?.length === 0} />
+        <SectionStatus loading={loading && !shown} error={error} empty={shown?.length === 0} />
 
         {shown?.length > 0 && (
           <div className="hProductinn">
             <div className="grid grid-cols-12">
-              {shown.map((product) => (
+              {shown.map((product, i) => (
                 <div
-                  key={product.id}
+                  key={`${product.id}-${i}`}
                   className="col-span-12 md:col-span-4 lg:col-span-3"
                 >
                   <ProductCard product={product} />
@@ -145,7 +164,9 @@ function SmallProductItem({ product }) {
       )}
       <div className="hsmallP-content">
         <h5 className="hsmallP-title">
-          <Link to={to}>{name}</Link>
+          <Link to={to} title={name}>
+            {truncateWords(name)}
+          </Link>
         </h5>
         <p
           className="hsmallP-price"
@@ -157,32 +178,23 @@ function SmallProductItem({ product }) {
 }
 
 function BestSellersSection() {
-  // Live site: columns 1 & 3 are a "latest 2 by date" widget (always the
-  // same newest posts), column 2 is a separate "random" widget that
-  // reshuffles on every page load. The Store API has no orderby=rand, so
-  // the random column is emulated by drawing from a pool with Math.random().
-  const newest = useApi(
-    (signal) => getProducts({ per_page: 2, orderby: "date", order: "desc" }, signal),
-    "bestsellers-date",
+  // As on tabilga.kg: columns 1 & 3 are a "latest 2 by date" widget (the same
+  // two newest products in both), column 2 is a "random" widget: 2 random
+  // discounted products of any age. Live order: col 1, col 2, col 3 (2 each).
+  const { data, loading, error } = useApi(
+    (signal) =>
+      liveOr(
+        "bestSellers",
+        6,
+        async (s) => {
+          const { newest, random } = await newestPlusRandom(2, 2, s);
+          return [...newest, ...random, ...newest];
+        },
+        signal,
+      ),
+    "home-bestsellers",
   );
-  const randomPool = useApi(
-    (signal) => getProducts({ per_page: 40, orderby: "date", order: "desc" }, signal),
-    "bestsellers-random-pool",
-  );
-
-  const loading = newest.loading || randomPool.loading;
-  const error = newest.error || randomPool.error;
-
-  // pick the random two once per page load (not on every re-render)
-  const [randomSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
-  let columns = [];
-  if (newest.data && randomPool.data) {
-    const newestIds = new Set(newest.data.map((p) => p.id));
-    const randomTwo = shuffleWithSeed(randomPool.data, randomSeed)
-      .filter((p) => !newestIds.has(p.id))
-      .slice(0, 2);
-    columns = [newest.data, randomTwo, newest.data];
-  }
+  const columns = data ? [data.slice(0, 2), data.slice(2, 4), data.slice(4, 6)] : [];
 
   return (
     <section className="hsmallMain">
@@ -191,7 +203,7 @@ function BestSellersSection() {
           <h2>Самые продаваемые товары 2025 – Бишкек</h2>
         </div>
 
-        <SectionStatus loading={loading} error={error} empty={columns.length === 0} />
+        <SectionStatus loading={loading && !data} error={error} empty={data?.length === 0} />
 
         {columns.length > 0 && (
           <div className="hsmallInner">

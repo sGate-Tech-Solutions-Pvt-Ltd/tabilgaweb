@@ -233,7 +233,7 @@ function Header() {
           <div className="grid grid-cols-12 gap-x-5 gap-y-4">
             <div className="order-last col-span-12 md:order-none md:col-span-4 lg:col-span-3">
               <div className="header-buttons">
-                <Link className="header-lottery" to="#">
+                <Link className="header-lottery" to="/lotereya/">
                   Лотерея
                 </Link>
 

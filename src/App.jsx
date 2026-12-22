@@ -21,6 +21,7 @@ import LotereyaDetails from "./components/LotereyaDetails.jsx";
 import SearchPage from "./components/SearchPage.jsx";
 
 import CategoryPage, { CategoryByPath } from "./pages/CategoryPage.jsx";
+import { BlogSearch } from "./pages/BlogPage.jsx";
 
 import './App.css'
 
@@ -52,6 +53,8 @@ function App() {
         
         <Route path="category/:id" element={<CategoryPage />} />
         <Route path="tag/:id" element={<CategoryPage type="tag" />} />
+        {/* blog search (sidebar of blog pages and posts) */}
+        <Route path="blog-search" element={<BlogSearch />} />
         {/* /dvuhkamernye-holodilniki stays on main's Refrigerators page; dynamic version: /category/52 */}
         {/* tabilga.kg URLs: /stiralnyye-mashiny/, /tehnika-kuhni/gazovyye-plity/, /<product-slug>/ ... (keep last) */}
         <Route path="*" element={<CategoryByPath />} />

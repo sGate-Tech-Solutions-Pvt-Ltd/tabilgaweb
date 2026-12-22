@@ -8,9 +8,6 @@ import {
   findCategoryByPath,
   fromMinor,
   getAllTags,
-  getAttributes,
-  getAttributeTerms,
-  getCollectionData,
   getProductsPage,
   priceHtml,
   productBadge,
@@ -22,13 +19,17 @@ import {
 } from "../api/woocommerce.js";
 import ProductDetails from "../cart/ProductDetails.jsx";
 import {
-  attributeLabel,
-  attributePrefixFor,
-  attributesFor,
+  BRAND_LOGOS,
+  CATEGORY_PLACEHOLDER,
+  HIDE_SUBCATEGORIES,
+  SUBCATEGORY_ORDER,
   shopParentFor,
 } from "../api/catalogConfig.js";
+import { loadSidebarFilters } from "../api/sidebarFilters.js";
+import { getPostBySlug, getPostCategories, productExists } from "../api/wordpress.js";
+import { BlogCategory, BlogPost } from "./BlogPage.jsx";
 
-const PER_PAGE = 24;
+const PER_PAGE = 16;
 
 const SORTS = {
   date: { orderby: "date", order: "desc", label: "Свежие объявления" },
@@ -37,8 +38,12 @@ const SORTS = {
   popularity: { orderby: "popularity", order: "desc", label: "По популярности" },
 };
 
+// position in a hand-set order; ids not in it go last
+const rank = (order, id) => (order.includes(id) ? order.indexOf(id) : order.length);
+
+// Latin names first, then Cyrillic; numbers in natural order
 const byName = (a, b) =>
-  decodeHtml(a.name).localeCompare(decodeHtml(b.name), "ru", { numeric: true });
+  decodeHtml(a.name).localeCompare(decodeHtml(b.name), "en", { numeric: true });
 
 /* ---------- data: filters for one category ---------- */
 
@@ -48,42 +53,20 @@ const STOCK_LABELS = {
   onbackorder: "Под заказ",
 };
 
-// Attributes for this category (or tag), their terms, per-term counts,
-// stock counts and price range — all from /products/collection-data.
-function useCategoryFilters(categories, category, tagId) {
+// Sidebar filters, stock counts and price range for this category (or tag);
+// see loadSidebarFilters.
+function useCategoryFilters(category, tag) {
   const categoryId = category?.id;
-  // tags have no product type, so no attribute filters for tag pages
-  const prefix = category ? attributePrefixFor(categories, category) : null;
+  const tagId = tag?.id;
   const key = categoryId ? `filters:c${categoryId}` : tagId ? `filters:t${tagId}` : null;
 
   const { data, loading } = useApi(
     async (signal) => {
-      const attributes = attributesFor(await getAttributes(), prefix);
-      const [collection, termLists] = await Promise.all([
-        getCollectionData(
-          { category: categoryId, tag: tagId, taxonomies: attributes.map((a) => a.taxonomy) },
-          signal,
-        ),
-        Promise.all(attributes.map((a) => getAttributeTerms(a.id))),
-      ]);
-
-      const counts = new Map(
-        (collection.attribute_counts || []).map((c) => [c.term, Number(c.count)]),
-      );
-
-      const groups = attributes
-        .map((attribute, i) => ({
-          attribute,
-          label: attributeLabel(attribute),
-          // only terms that actually have products in this category
-          terms: termLists[i]
-            .filter((t) => counts.get(t.id) > 0)
-            .map((t) => ({ ...t, count: counts.get(t.id) }))
-            .sort(byName),
-        }))
-        .filter((g) => g.terms.length > 0);
-
-      const range = collection.price_range;
+      const {
+        groups,
+        priceRange: range,
+        stockStatusCounts,
+      } = await loadSidebarFilters({ categoryId, tagId }, signal);
       const unit = range?.currency_minor_unit ?? 2;
       const price = range
         ? {
@@ -94,7 +77,7 @@ function useCategoryFilters(categories, category, tagId) {
           }
         : null;
 
-      const stock = (collection.stock_status_counts || [])
+      const stock = stockStatusCounts
         .map((s) => ({ status: s.status, count: Number(s.count) }))
         .filter((s) => s.count > 0);
 
@@ -192,13 +175,19 @@ function ProductItem({ product }) {
   );
 }
 
-// 1 2 3 4 … 57 58 59 Next
+// As on tabilga.kg: 1 2 3 4 … 323 324 325 Next
+// END_SIZE pages at each end, MID_SIZE pages on each side of the current one.
+const END_SIZE = 3;
+const MID_SIZE = 3;
+
 function Pagination({ page, totalPages, onChange }) {
   if (totalPages <= 1) return null;
 
   const pages = [];
   for (let p = 1; p <= totalPages; p++) {
-    if (p <= 1 || p > totalPages - 1 || Math.abs(p - page) <= 2) pages.push(p);
+    const atEnds = p <= END_SIZE || p > totalPages - END_SIZE;
+    const nearCurrent = Math.abs(p - page) <= MID_SIZE;
+    if (atEnds || nearCurrent) pages.push(p);
     else if (pages[pages.length - 1] !== "…") pages.push("…");
   }
 
@@ -266,22 +255,23 @@ function CategoryView({ categoryId, tagId }) {
     price,
     stock,
     loading: filtersLoading,
-  } = useCategoryFilters(categories, category, tag ? tagId : null);
-
-  // Sub-categories (e.g. 457 Електроника → its shops). Same data as
-  // /products/categories?parent=457, but the API ignores ?parent=, so we filter here.
-  const children = categoryChildren(categories, categoryId).sort(byName);
+  } = useCategoryFilters(category, tag);
 
   // As on tabilga.kg:
-  // - furniture (/mebel/): sub-categories as image tiles
-  // - appliances (/stiralnyye-mashiny/ …): brand logos next to the sort box,
-  //   brands without a logo as a plain link list below
-  const isFurniture = categoryTrail(categories, category).some((c) =>
-    decodeHtml(c.name).toLowerCase().includes("мебел"),
-  );
-  const brands = isFurniture ? [] : children.filter((c) => c.image);
-  const plainChildren = isFurniture ? [] : children.filter((c) => !c.image);
-  const tileChildren = isFurniture ? children : [];
+  // - hand-made brand logo strip next to the sort box (fridges, TVs, ...)
+  // - sub-category tiles everywhere except HIDE_SUBCATEGORIES
+  //   (empty sub-categories are left out, as WooCommerce does)
+  // Sub-categories: same data as /products/categories?parent=ID, but the API
+  // ignores ?parent=, so we filter the full list here.
+  const brands = BRAND_LOGOS[categoryId] ?? [];
+  const order = SUBCATEGORY_ORDER[categoryId];
+  const tileChildren = HIDE_SUBCATEGORIES.includes(categoryId)
+    ? []
+    : categoryChildren(categories, categoryId)
+        .filter((c) => c.count > 0)
+        .sort((a, b) => (order ? rank(order, a.id) - rank(order, b.id) : 0));
+
+  // shop list in the sidebar ("Магазины")
   const shops = category
     ? categoryChildren(categories, shopParentFor(categories, category)).sort(byName)
     : [];
@@ -303,22 +293,14 @@ function CategoryView({ categoryId, tagId }) {
   const [draftTerms, setDraftTerms] = useState({}); // { taxonomy: Set(termId) }
   const [draftPrice, setDraftPrice] = useState(null); // [min, max] in сом
   const [draftStock, setDraftStock] = useState(new Set()); // "instock", ...
-  const [draftBrands, setDraftBrands] = useState(new Set()); // sub-category ids
-  const [applied, setApplied] = useState({ terms: {}, price: null, stock: [], brands: [] });
-
-  // Categories like "Стиральные Машины" have no brand attribute in the store,
-  // but their brands are sub-categories — offer those as the "Брэнд" filter.
-  const brandOptions =
-    !isFurniture && !groups.some((g) => g.label === "Брэнд") ? children.filter((c) => c.count > 0) : [];
+  const [applied, setApplied] = useState({ terms: {}, price: null, stock: [] });
 
   useEffect(() => {
     if (price) setDraftPrice([price.min, price.max]);
   }, [price]);
 
   const productParams = {
-    ...(categoryId
-      ? { category: applied.brands.length ? applied.brands.join(",") : categoryId }
-      : { tag: tagId }),
+    ...(categoryId ? { category: categoryId } : { tag: tagId }),
     page,
     per_page: PER_PAGE,
     orderby: SORTS[sort].orderby,
@@ -359,7 +341,6 @@ function CategoryView({ categoryId, tagId }) {
       terms,
       price: priceChanged ? draftPrice : null,
       stock: [...draftStock],
-      brands: [...draftBrands],
     });
     setPage(1);
   };
@@ -368,14 +349,6 @@ function CategoryView({ categoryId, tagId }) {
     setDraftStock((current) => {
       const set = new Set(current);
       set.has(status) ? set.delete(status) : set.add(status);
-      return set;
-    });
-  };
-
-  const toggleBrand = (id) => {
-    setDraftBrands((current) => {
-      const set = new Set(current);
-      set.has(id) ? set.delete(id) : set.add(id);
       return set;
     });
   };
@@ -412,9 +385,9 @@ function CategoryView({ categoryId, tagId }) {
                   {/* brand logos (sub-categories with an image), sort box in the last slot */}
                   <div className="grid grid-cols-3 md:grid-cols-5">
                     {brands.map((b) => (
-                      <div key={b.id}>
-                        <Link to={categoryLink(b)} className="Refrigerators-brand" title={decodeHtml(b.name)}>
-                          <img src={b.image.thumbnail || b.image.src} alt={decodeHtml(b.name)} />
+                      <div key={b.key ?? b.to}>
+                        <Link to={b.to} className="Refrigerators-brand" title={b.name}>
+                          <img src={b.logo} alt={b.name} />
                         </Link>
                       </div>
                     ))}
@@ -436,21 +409,19 @@ function CategoryView({ categoryId, tagId }) {
                     </div>
                   </div>
 
-                  {/* furniture: sub-category tiles (as on tabilga.kg/mebel/) */}
+                  {/* sub-category tiles (as on tabilga.kg/mebel/) */}
                   {tileChildren.length > 0 && (
                     <ul className="Refrigerators-subcat-grid">
                       {tileChildren.map((c) => (
                         <li key={c.id}>
                           <Link to={categoryLink(c)}>
-                            {c.image && (
-                              <img
-                                src={c.image.thumbnail || c.image.src}
-                                alt={c.image.alt || decodeHtml(c.name)}
-                                width="100"
-                                height="100"
-                                loading="lazy"
-                              />
-                            )}
+                            <img
+                              src={c.image ? c.image.thumbnail || c.image.src : CATEGORY_PLACEHOLDER}
+                              alt={c.image?.alt || decodeHtml(c.name)}
+                              width="100"
+                              height="100"
+                              loading="lazy"
+                            />
                             <span>
                               {decodeHtml(c.name)}
                               <strong>({c.count})</strong>
@@ -461,18 +432,6 @@ function CategoryView({ categoryId, tagId }) {
                     </ul>
                   )}
                 </div>
-
-                {plainChildren.length > 0 && (
-                  <ul className="Refrigerators-subcats">
-                    {plainChildren.map((c) => (
-                      <li key={c.id}>
-                        <Link to={categoryLink(c)}>
-                          {decodeHtml(c.name)} <span>({c.count})</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
 
                 {loading && <p className="homeStatus">Загрузка...</p>}
                 {error && <p className="homeStatus">Не удалось загрузить товары.</p>}
@@ -558,25 +517,6 @@ function CategoryView({ categoryId, tagId }) {
                     </FilterGroup>
                   )}
 
-                  {brandOptions.length > 0 && (
-                    <FilterGroup id="brands" title="Брэнд" closed={closed.brands} onToggle={toggleGroup}>
-                      <ul className="Refrigerators-filter-list">
-                        {brandOptions.map((b) => (
-                          <li key={b.id}>
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={draftBrands.has(b.id)}
-                                onChange={() => toggleBrand(b.id)}
-                              />
-                              <span>{decodeHtml(b.name)}</span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                    </FilterGroup>
-                  )}
-
                   {filtersLoading && <p className="homeStatus">Загрузка фильтров...</p>}
 
                   {groups.map(({ attribute, label, terms }) => (
@@ -645,39 +585,57 @@ function CategoryPage({ id, type = "category" }) {
   );
 }
 
+const Status = ({ children }) => (
+  <div className="container">
+    <p className="homeStatus">{children}</p>
+  </div>
+);
+
+// One-segment URL that is not a category: a product or a blog post,
+// both /<slug>/ on tabilga.kg. Products win, as there are far more of them.
+function SlugPage({ slug }) {
+  const { data, loading } = useApi(
+    async (signal) => {
+      const [isProduct, post] = await Promise.all([
+        productExists(slug, signal),
+        getPostBySlug(slug, signal),
+      ]);
+      return { isProduct, post };
+    },
+    `slug:${slug}`,
+  );
+
+  if (loading && !data) return <Status>Загрузка...</Status>;
+  if (data && !data.isProduct && data.post) return <BlogPost post={data.post} />;
+  return <ProductDetails slug={slug} />; // also shows "Товар не найден."
+}
+
 /*
  * Catch-all route, same URLs as tabilga.kg:
  * - /stiralnyye-mashiny/, /tehnika-kuhni/gazovyye-plity/ → that category
- * - /kuhonnyj-garnitur-gabrijella-new/ (any other single segment) → that product
+ * - /charity/, /lotereya/ → that blog category
+ * - /kuhonnyj-garnitur-gabrijella-new/ (any other single segment) → that
+ *   product, or that blog post
  */
 export function CategoryByPath() {
   const { pathname } = useLocation();
   const categories = useCategories();
+  const { data: blogData, error: blogError } = useApi(getPostCategories, "post-categories");
+  const blogCategories = blogData ?? (blogError ? [] : null);
 
-  if (!categories) {
-    return (
-      <div className="container">
-        <p className="homeStatus">Загрузка...</p>
-      </div>
-    );
-  }
+  if (!categories || !blogCategories) return <Status>Загрузка...</Status>;
 
   const category = findCategoryByPath(categories, pathname);
 
-  // Not a category: tabilga.kg product URLs are one segment, /<product-slug>/
   const segments = pathname.split("/").filter(Boolean);
   if (!category && segments.length === 1) {
     const slug = decodeURIComponent(segments[0]);
-    return <ProductDetails key={slug} slug={slug} />;
+    const blogCategory = blogCategories.find((c) => c.slug === slug);
+    if (blogCategory) return <BlogCategory key={`b${blogCategory.id}`} category={blogCategory} />;
+    return <SlugPage key={slug} slug={slug} />;
   }
 
-  if (!category) {
-    return (
-      <div className="container">
-        <p className="homeStatus">Страница не найдена.</p>
-      </div>
-    );
-  }
+  if (!category) return <Status>Страница не найдена.</Status>;
 
   return <CategoryView key={`c${category.id}`} categoryId={category.id} />;
 }

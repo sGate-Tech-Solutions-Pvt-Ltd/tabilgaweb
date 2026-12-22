@@ -73,18 +73,45 @@ export async function getProductsPage(params, signal) {
   };
 }
 
+/*
+ * Random products that are on sale and in stock, as tabilga.kg's home page
+ * draws them (WooCommerce "orderby rand" over all ~10 000 discounted
+ * products, any age). The Store API has no random order, so: read the total,
+ * then fetch one product at each of a few random positions (offset).
+ * `spare` extra picks cover duplicates the caller filters out.
+ */
+export async function getRandomOnSale(count, signal, spare = 4) {
+  const base = { on_sale: true, stock_status: ["instock"], orderby: "date", order: "desc" };
+  const { total } = await getProductsPage({ ...base, per_page: 1 }, signal);
+
+  const offsets = new Set();
+  const want = Math.min(total, count + spare);
+  while (offsets.size < want) offsets.add(Math.floor(Math.random() * total));
+
+  const pages = await Promise.all(
+    [...offsets].map((offset) => getProducts({ ...base, per_page: 1, offset }, signal)),
+  );
+  return pages.flat();
+}
+
 /**
  * /products/collection-data: price range and per-term counts for a product set.
  * taxonomies → attribute_counts: [{ term: <term id>, count }]
+ * withPrice → price_range: { min_price, max_price, currency_minor_unit, ... }
+ * withStock → stock_status_counts: [{ status, count }]
+ * Keep taxonomies short (one product type): ~100 of them in one URL get a 414.
  */
-export function getCollectionData({ category, tag, taxonomies = [] }, signal) {
+export function getCollectionData(
+  { category, tag, taxonomies = [], withPrice = false, withStock = false },
+  signal,
+) {
   return request(
     "/products/collection-data",
     {
       category,
       tag,
-      calculate_price_range: true,
-      calculate_stock_status_counts: true, // → stock_status_counts: [{ status, count }]
+      calculate_price_range: withPrice || undefined,
+      calculate_stock_status_counts: withStock || undefined,
       calculate_attribute_counts: taxonomies.map((taxonomy) => ({ taxonomy, query_type: "or" })),
     },
     signal,
@@ -239,6 +266,12 @@ export function decodeHtml(html = "") {
 
 export function truncate(text, max = 45) {
   return text.length > max ? `${text.slice(0, max).trimEnd()}...` : text;
+}
+
+// By words, as WordPress' wp_trim_words: "… один из двух новых Changan..." (10 words)
+export function truncateWords(text, max = 10) {
+  const words = text.trim().split(/\s+/);
+  return words.length > max ? `${words.slice(0, max).join(" ")}...` : text;
 }
 
 // price_html is WooCommerce's own rendered price (incl. sale + range);
