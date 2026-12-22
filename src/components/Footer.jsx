@@ -32,7 +32,7 @@ function Footer() {
 
                   <ul className="footer-links">
                     <li>
-                      <Link to="#">Лотерея</Link>
+                      <Link to="/Lotereya">Лотерея</Link>
                     </li>
                     <li>
                       <Link to="mailto:tabilgatrading@gmail.com">
@@ -44,37 +44,67 @@ function Footer() {
                   <h3 className="footer-social-title">Социальные Сети:</h3>
                   <ul className="footer-social">
                     <li>
-                      <Link to="#" aria-label="Facebook">
+                      <a
+                        href="https://m.facebook.com/tabilga150/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Facebook"
+                      >
                         <i className="fab fa-facebook-f" aria-hidden="true"></i>
-                      </Link>
+                      </a>
                     </li>
                     <li>
-                      <Link to="#" aria-label="Instagram">
+                      <a
+                        href="https://www.instagram.com/tabylga_tk"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Instagram"
+                      >
                         <i className="fab fa-instagram" aria-hidden="true"></i>
-                      </Link>
+                      </a>
                     </li>
                     <li>
-                      <Link to="#" aria-label="YouTube">
+                      <a
+                        href="https://www.youtube.com/channel/UCG5yqaeJjIEpR0X69QPo5xw"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="YouTube"
+                      >
                         <i className="fab fa-youtube" aria-hidden="true"></i>
-                      </Link>
+                      </a>
                     </li>
                     <li>
-                      <Link to="#" aria-label="Одноклассники">
+                      <a
+                        href="https://ok.ru/profile/578151013601"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Одноклассники"
+                      >
                         <i
                           className="fab fa-odnoklassniki"
                           aria-hidden="true"
                         ></i>
-                      </Link>
+                      </a>
                     </li>
                     <li>
-                      <Link to="#" aria-label="ВКонтакте">
+                      <a
+                        href="https://vk.com/tk_tabylga"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="ВКонтакте"
+                      >
                         <i className="fab fa-vk" aria-hidden="true"></i>
-                      </Link>
+                      </a>
                     </li>
                     <li>
-                      <Link to="#" aria-label="Facebook (Табылга Центр)">
+                      <a
+                        href="https://www.facebook.com/tabilga.tsentr.bytovoy.tekhniki"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Facebook (Табылга Центр)"
+                      >
                         <i className="fab fa-facebook" aria-hidden="true"></i>
-                      </Link>
+                      </a>
                     </li>
                   </ul>
                 </div>

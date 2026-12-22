@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   decodeHtml,
@@ -8,7 +9,7 @@ import {
   priceHtml,
   productBadge,
   productLink,
-  tagPageLink,
+  shuffleWithSeed,
   truncate,
   useApi,
   useCategories,
@@ -69,12 +70,31 @@ function ProductCard({ product }) {
   );
 }
 
-function ProductGridSection({ title, params }) {
-  const key = JSON.stringify(params);
-  const { data, loading, error } = useApi(
-    (signal) => getProducts(params, signal),
-    key,
+function NewProductsSection({ title, dateCount = 8, poolSize = 40, featuredCount = 10 }) {
+  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+
+  const newest = useApi(
+    (signal) => getProducts({ per_page: dateCount, orderby: "date", order: "desc" }, signal),
+    "new-products",
   );
+
+  const pool = useApi(
+    (signal) =>
+      getProducts({ per_page: poolSize, orderby: "popularity", order: "desc" }, signal),
+    `featured-${seed}`,
+  );
+
+  const loading = newest.loading || pool.loading;
+  const error = newest.error || pool.error;
+
+  let shown = null;
+  if (newest.data && pool.data) {
+    const usedIds = new Set(newest.data.map((p) => p.id));
+    const extra = shuffleWithSeed(pool.data, seed)
+      .filter((p) => !usedIds.has(p.id))
+      .slice(0, featuredCount);
+    shown = [...newest.data, ...extra];
+  }
 
   return (
     <section className="hProductMain">
@@ -83,12 +103,12 @@ function ProductGridSection({ title, params }) {
           <h2>{title}</h2>
         </div>
 
-        <SectionStatus loading={loading} error={error} empty={data?.length === 0} />
+        <SectionStatus loading={loading} error={error} empty={shown?.length === 0} />
 
-        {data?.length > 0 && (
+        {shown?.length > 0 && (
           <div className="hProductinn">
             <div className="grid grid-cols-12">
-              {data.map((product) => (
+              {shown.map((product) => (
                 <div
                   key={product.id}
                   className="col-span-12 md:col-span-4 lg:col-span-3"
@@ -137,14 +157,29 @@ function SmallProductItem({ product }) {
 }
 
 function BestSellersSection() {
-  const { data, loading, error } = useApi(
-    (signal) =>
-      getProducts({ per_page: 6, orderby: "popularity", order: "desc" }, signal),
-    "bestsellers",
+  // Live site: columns 1 & 3 are a "latest 2 by date" widget (always the
+  // same newest posts), column 2 is a separate "random" widget that
+  // reshuffles on every page load. The Store API has no orderby=rand, so
+  // the random column is emulated by drawing from a pool with Math.random().
+  const newest = useApi(
+    (signal) => getProducts({ per_page: 2, orderby: "date", order: "desc" }, signal),
+    "bestsellers-date",
+  );
+  const randomPool = useApi(
+    (signal) => getProducts({ per_page: 40, orderby: "date", order: "desc" }, signal),
+    "bestsellers-random-pool",
   );
 
-  // 3 columns × 2 items, same layout as the original design
-  const columns = data ? [data.slice(0, 2), data.slice(2, 4), data.slice(4, 6)] : [];
+  const loading = newest.loading || randomPool.loading;
+  const error = newest.error || randomPool.error;
+
+  let columns = [];
+  if (newest.data && randomPool.data) {
+    const randomTwo = [...randomPool.data]
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 2);
+    columns = [newest.data, randomTwo, newest.data];
+  }
 
   return (
     <section className="hsmallMain">
@@ -153,9 +188,9 @@ function BestSellersSection() {
           <h2>Самые продаваемые товары 2025 – Бишкек</h2>
         </div>
 
-        <SectionStatus loading={loading} error={error} empty={data?.length === 0} />
+        <SectionStatus loading={loading} error={error} empty={columns.length === 0} />
 
-        {data?.length > 0 && (
+        {columns.length > 0 && (
           <div className="hsmallInner">
             <div className="grid grid-cols-12 gap-x-7.5 gap-y-5">
               {columns.map((items, i) => (
@@ -173,86 +208,42 @@ function BestSellersSection() {
   );
 }
 
-/*
- * Home category tiles.
- * - link: `to` if set (pages from main: /dvuhkamernye-holodilniki, /Mebel, /charity),
- *   else our category page (/category/:id). `categoryId` where known,
- *   otherwise `match` finds the category by name.
- * - tag (/products/tags): product count in the tooltip. Tags have no image,
- *   so icons are local files. Falls back to our tag page (/tag/:id).
- */
-const HOME_TILES = [
-  { to: "/dvuhkamernye-holodilniki", categoryId: 52, tagId: 380, label: "Холодильники", icon: "/images/home/fridge.png" },
-  { to: "/Mebel", categoryId: 100, label: "Мебель", icon: "/images/home/furniture.png" },
-  { categoryId: 101, tagId: 377, label: "Стиральные Машины", icon: "/images/home/washing-machine.png" },
-  { categoryId: 138, tagId: 304, label: "Газовые Плиты", icon: "/images/home/gas-stove.png" },
-  { categoryId: 150, tagId: 267, label: "Телевизоры", icon: "/images/home/tv.png" },
-  { categoryId: 214, tagId: 378, label: "Пылесосы", icon: "/images/home/vacuum-cleaner.png" },
-  { match: "микроволнов", tagId: 511, label: "Микроволновые печи", icon: "/images/home/microwave.png" },
-  { match: "мини духовк", tagId: 423, label: "Мини духовки", icon: "/images/home/mini-oven.png" },
-  { match: "мультиварк", tagId: 436, label: "Мультиварки", icon: "/images/home/multicooker.png" },
-  { categoryId: 431, tagId: 426, label: "Водо\u00adнагреватели", icon: "/images/home/water-heater.png" },
-  { categoryId: 517, tagId: 518, label: "Обогреватели", icon: "/images/home/heater.png" },
-  { to: "/charity", label: "Благотвори\u00adтельность", icon: "/images/home/charity.png" },
+const HOME_CATEGORIES = [
+  { label: "Холодильники", icon: "/images/home/fridge.png", to: "/dvuhkamernye-holodilniki" },
+  { label: "Мебель", icon: "/images/home/furniture.png", to: "/Mebel" },
+  { label: "Стиральные Машины", icon: "/images/home/washing-machine.png", to: "/catalog/377" },
+  { label: "Газовые Плиты", icon: "/images/home/gas-stove.png", to: "/catalog/304" },
+  { label: "Телевизоры", icon: "/images/home/tv.png", to: "/catalog/267" },
+  { label: "Пылесосы", icon: "/images/home/vacuum-cleaner.png", to: "/catalog/378" },
+  { label: "Микроволновые печи", icon: "/images/home/microwave.png", to: "/catalog/511" },
+  { label: "Мини духовки", icon: "/images/home/mini-oven.png", to: "/catalog/423" },
+  { label: "Мультиварки", icon: "/images/home/multicooker.png", to: "/catalog/436" },
+  { label: "Водо\u00ADнагреватели", icon: "/images/home/water-heater.png", to: "/catalog/426" },
+  { label: "Обогреватели", icon: "/images/home/heater.png", to: "/catalog/518" },
+  { label: "Благотвори\u00ADтельность", icon: "/images/home/charity.png", to: "/charity" },
 ];
-
-function CategoryGrid() {
-  const { data: tags } = useApi(getAllTags, "tags");
-  const categories = useCategories();
-
-  return (
-    <section className="homeProduct">
-      <div className="container">
-        <div className="grid grid-cols-12 gap-y-5">
-          {HOME_TILES.map((item) => {
-            const tag = tags?.find((t) => t.id === item.tagId);
-            const category = item.categoryId
-              ? categories?.find((c) => c.id === item.categoryId)
-              : item.match && findCategoryByName(categories, item.match);
-            const to =
-              item.to || (category ? categoryLink(category) : tag ? tagPageLink(tag) : "#");
-            const isExternal = /^https?:/.test(to);
-            const title = tag ? `${decodeHtml(tag.name)} (${tag.count})` : undefined;
-
-            const content = (
-              <>
-                <img src={item.icon} alt="" width="70" height="70" />
-                <h2 className="homeProduct-title">{item.label}</h2>
-              </>
-            );
-
-            return (
-              <div key={item.label} className="col-span-4 md:col-span-3">
-                <div className="homeProduct-item">
-                  {isExternal ? (
-                    <a href={to} title={title}>{content}</a>
-                  ) : (
-                    <Link to={to} title={title}>{content}</Link>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
 
 function Home() {
   return (
     <>
-      <CategoryGrid />
+      <section className="homeProduct">
+        <div className="container">
+          <div className="grid grid-cols-12 gap-y-5">
+            {HOME_CATEGORIES.map(({ label, icon, to }) => (
+              <div key={label} className="col-span-4 md:col-span-3">
+                <div className="homeProduct-item">
+                  <Link to={to}>
+                    <img src={icon} alt="" width="70" height="70" />
+                    <h2 className="homeProduct-title">{label}</h2>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-      <ProductGridSection
-        title="Новые товары в Бишкеке"
-        params={{ per_page: 12, orderby: "date", order: "desc" }}
-      />
-
-      <ProductGridSection
-        title="Товары со скидкой"
-        params={{ on_sale: true, per_page: 12 }}
-      />
+      <NewProductsSection title="Новые товары в Бишкеке" />
 
       <BestSellersSection />
 
