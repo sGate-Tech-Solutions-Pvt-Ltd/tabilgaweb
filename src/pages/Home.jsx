@@ -56,7 +56,7 @@ function ProductCard({ product }) {
               alt=""
               width="600"
               height="600"
-              loading="lazy"
+              loading="lazy" 
             />
           )}
         </Link>
@@ -173,10 +173,13 @@ function BestSellersSection() {
   const loading = newest.loading || randomPool.loading;
   const error = newest.error || randomPool.error;
 
+  // pick the random two once per page load (not on every re-render)
+  const [randomSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   let columns = [];
   if (newest.data && randomPool.data) {
-    const randomTwo = [...randomPool.data]
-      .sort(() => Math.random() - 0.5)
+    const newestIds = new Set(newest.data.map((p) => p.id));
+    const randomTwo = shuffleWithSeed(randomPool.data, randomSeed)
+      .filter((p) => !newestIds.has(p.id))
       .slice(0, 2);
     columns = [newest.data, randomTwo, newest.data];
   }
@@ -208,19 +211,20 @@ function BestSellersSection() {
   );
 }
 
+// Same URLs as tabilga.kg (served by the catch-all CategoryByPath route)
 const HOME_CATEGORIES = [
-  { label: "Холодильники", icon: "/images/home/fridge.png", to: "/dvuhkamernye-holodilniki" },
-  { label: "Мебель", icon: "/images/home/furniture.png", to: "/Mebel" },
-  { label: "Стиральные Машины", icon: "/images/home/washing-machine.png", to: "/catalog/377" },
-  { label: "Газовые Плиты", icon: "/images/home/gas-stove.png", to: "/catalog/304" },
-  { label: "Телевизоры", icon: "/images/home/tv.png", to: "/catalog/267" },
-  { label: "Пылесосы", icon: "/images/home/vacuum-cleaner.png", to: "/catalog/378" },
-  { label: "Микроволновые печи", icon: "/images/home/microwave.png", to: "/catalog/511" },
-  { label: "Мини духовки", icon: "/images/home/mini-oven.png", to: "/catalog/423" },
-  { label: "Мультиварки", icon: "/images/home/multicooker.png", to: "/catalog/436" },
-  { label: "Водо\u00ADнагреватели", icon: "/images/home/water-heater.png", to: "/catalog/426" },
-  { label: "Обогреватели", icon: "/images/home/heater.png", to: "/catalog/518" },
-  { label: "Благотвори\u00ADтельность", icon: "/images/home/charity.png", to: "/charity" },
+  { label: "Холодильники", icon: "/images/home/fridge.png", to: "/tehnika-kuhni/holodilniki-i-morozilnye-kamery/dvuhkamernye-holodilniki/" },
+  { label: "Мебель", icon: "/images/home/furniture.png", to: "/mebel/" },
+  { label: "Стиральные Машины", icon: "/images/home/washing-machine.png", to: "/stiralnyye-mashiny/" },
+  { label: "Газовые Плиты", icon: "/images/home/gas-stove.png", to: "/tehnika-kuhni/gazovyye-plity/" },
+  { label: "Телевизоры", icon: "/images/home/tv.png", to: "/televizory/" },
+  { label: "Пылесосы", icon: "/images/home/vacuum-cleaner.png", to: "/pylesos/" },
+  { label: "Микроволновые печи", icon: "/images/home/microwave.png", to: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/mikrovolnovye-pechi/" },
+  { label: "Мини духовки", icon: "/images/home/mini-oven.png", to: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/mini-duhovki/" },
+  { label: "Мультиварки", icon: "/images/home/multicooker.png", to: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/multivarki/" },
+  { label: "Водо\u00ADнагреватели", icon: "/images/home/water-heater.png", to: "/vodonagrevateli/" },
+  { label: "Обогреватели", icon: "/images/home/heater.png", to: "/obogrevateli/" },
+  { label: "Благотвори\u00ADтельность", icon: "/images/home/charity.png", to: "/charity/" },
 ];
 
 function Home() {

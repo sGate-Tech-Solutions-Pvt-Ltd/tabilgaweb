@@ -9,12 +9,13 @@ import {
   getProduct,
   getProductBySlug,
   priceHtml,
+  productLink,
   useApi,
   useCategories, 
 } from "../api/woocommerce.js";
 
 /*
- * Product page: /product-details?id=123 → /wc/store/products/123
+ * Product page: /<product-slug>/ (same URL as tabilga.kg) or /product-details?id=123
  * From the API: breadcrumbs, gallery, name, price, categories, description,
  * sticky bar, "Товары по Скидке".
  * Same on every product (site template, also static on tabilga.kg):
@@ -71,14 +72,15 @@ function ProductDetailStickyBar({ name, price, rating, className = "", hidden = 
   );
 }
 
-function ProductDetails() {
+// slug prop: from a tabilga.kg-style URL, e.g. /kuhonnyj-garnitur-gabrijella-new/
+function ProductDetails({ slug: slugFromPath }) {
   const [captcha, setCaptcha] = useState("");
   const inlineBarRef = useRef(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [searchParams] = useSearchParams();
-  // /product-details?id=123  or  /product-details?slug=news-lotereya-tabylga-4
-  const id = searchParams.get("id");
-  const slug = searchParams.get("slug");
+  // also still: /product-details?id=123  or  /product-details?slug=news-lotereya-tabylga-4
+  const id = slugFromPath ? null : searchParams.get("id");
+  const slug = slugFromPath ?? searchParams.get("slug");
 
   const { data: product, loading, error } = useApi(
     (signal) => (id ? getProduct(id, signal) : getProductBySlug(slug, signal)),
@@ -133,7 +135,7 @@ function ProductDetails() {
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
               <li>
-                <Link to={`/product-details?id=${product.id}`} title={name} aria-current="page">
+                <Link to={productLink(product)} title={name} aria-current="page">
                   {name}
                 </Link>
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
