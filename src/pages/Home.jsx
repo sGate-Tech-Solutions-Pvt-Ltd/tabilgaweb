@@ -173,10 +173,13 @@ function BestSellersSection() {
   const loading = newest.loading || randomPool.loading;
   const error = newest.error || randomPool.error;
 
+  // pick the random two once per page load (not on every re-render)
+  const [randomSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   let columns = [];
   if (newest.data && randomPool.data) {
-    const randomTwo = [...randomPool.data]
-      .sort(() => Math.random() - 0.5)
+    const newestIds = new Set(newest.data.map((p) => p.id));
+    const randomTwo = shuffleWithSeed(randomPool.data, randomSeed)
+      .filter((p) => !newestIds.has(p.id))
       .slice(0, 2);
     columns = [newest.data, randomTwo, newest.data];
   }
