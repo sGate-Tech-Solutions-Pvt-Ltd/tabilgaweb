@@ -15,6 +15,9 @@ async function request(path, params = {}, signal) {
 
 export const getProducts = (params, signal) => request("/products", params, signal);
 
+export const getProductsByTag = (tagId, params = {}, signal) =>
+  request("/products", { ...params, tag: tagId }, signal);
+
 /**
  * Fetches data on mount (and whenever `key` changes).
  * `fetcher` receives an AbortSignal so stale requests are cancelled.
@@ -65,4 +68,33 @@ export function productBadge(product) {
 
 export function productLink(product) {
   return `/product-details?id=${product.id}`;
+}
+
+// Deterministic PRNG so the shuffle is stable within a day but changes
+// the next day — mirrors how the live site's "most popular" sort
+// reshuffles ties (total_sales is 0 for almost every product) as the
+// catalog changes from one day to the next.
+function seededRandom(seed) {
+  let t = seed;
+  return function () {
+    t = (t + 0x6d2b79f5) | 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function dailySeed() {
+  const d = new Date();
+  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+}
+
+export function shuffleWithSeed(array, seed) {
+  const rand = seededRandom(seed);
+  const result = [...array];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 }

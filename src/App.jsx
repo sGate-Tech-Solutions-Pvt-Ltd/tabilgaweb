@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import MainLayout from './layouts/MainLayout.jsx'
 import Home from './pages/Home.jsx'
+import TagProducts from './pages/TagProducts.jsx'
 import ProductDetails from "./cart/ProductDetails.jsx";
 import Checkout from "./cart/Checkout.jsx";
 import Login from "./account/Login.jsx";
@@ -32,6 +33,7 @@ function App() {
         <Route path="login" element={<Login />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="dvuhkamernye-holodilniki" element={<Refrigerators />} />
+        <Route path="catalog/:tagId" element={<TagProducts />} />
  <Route path="Mebel" element={<Mebel />} />
  <Route path="Charity" element={<Charity />} />
   <Route path="CharityDetails" element={<CharityDetails />} />
