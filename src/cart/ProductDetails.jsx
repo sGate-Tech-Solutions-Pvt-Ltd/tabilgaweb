@@ -50,15 +50,20 @@ function Stars({ rating = 0 }) {
 }
 
 // Main's buy bar (inline under the price + fixed bottom bar), filled with API data.
-function ProductDetailStickyBar({ name, price, rating, className = "", hidden = false, barRef }) {
+// showNamePrice={false}: inline bar (title and price are already shown above it)
+function ProductDetailStickyBar({ name, price, rating, className = "", hidden = false, barRef, showNamePrice = true }) {
   return (
     <div ref={barRef} className={`ProductDetailsticky ${className}`.trim()} aria-hidden={hidden || undefined}>
-      <div className="ProductDetail-sticky-col ProductDetail-sticky-name">
-        <span>{name}</span>
-      </div>
-      <div className="ProductDetail-sticky-col">
-        <span className="ProductDetail-sticky-price" dangerouslySetInnerHTML={{ __html: price }} />
-      </div>
+      {showNamePrice && (
+        <>
+          <div className="ProductDetail-sticky-col ProductDetail-sticky-name">
+            <span>{name}</span>
+          </div>
+          <div className="ProductDetail-sticky-col">
+            <span className="ProductDetail-sticky-price" dangerouslySetInnerHTML={{ __html: price }} />
+          </div>
+        </>
+      )}
       <div className="ProductDetail-sticky-col staricons">
         <Stars rating={rating} />
       </div>
@@ -172,6 +177,7 @@ function ProductDetails({ slug: slugFromPath }) {
 
                   <ProductDetailStickyBar
                     barRef={inlineBarRef}
+                    showNamePrice={false}
                     name={name}
                     price={price}
                     rating={product.average_rating}
