@@ -34,6 +34,21 @@ async function request(path, params, signal) {
 export const getProducts = (params, signal) => request("/products", params, signal);
 
 /**
+ * One product: /products/{id}
+ * { id, name, description (HTML), short_description, price_html, prices,
+ *   images: [{ src, thumbnail, srcset, alt }], categories: [{ id, name, slug, link }],
+ *   tags, average_rating, review_count, on_sale, is_in_stock, permalink }
+ */
+export const getProduct = (id, signal) => request(`/products/${id}`, {}, signal);
+
+// Same product by slug: /products?slug=... returns an array
+export async function getProductBySlug(slug, signal) {
+  const [product] = await request("/products", { slug }, signal);
+  if (!product) throw new Error("Product not found");
+  return product;
+}
+
+/**
  * Products plus paging info (X-WP-Total / X-WP-TotalPages headers).
  * Useful params: category, page, per_page, orderby, order,
  * min_price / max_price (in minor units, i.e. сом × 100),

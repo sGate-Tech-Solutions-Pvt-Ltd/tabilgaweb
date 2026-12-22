@@ -75,7 +75,6 @@ function ProductGridSection({ title, params }) {
     (signal) => getProducts(params, signal),
     key,
   );
-
   return (
     <section className="hProductMain">
       <div className="container">
@@ -145,7 +144,7 @@ function BestSellersSection() {
 
   // 3 columns × 2 items, same layout as the original design
   const columns = data ? [data.slice(0, 2), data.slice(2, 4), data.slice(4, 6)] : [];
-
+  console.log("BestSellersSection data:", columns);
   return (
     <section className="hsmallMain">
       <div className="container">
@@ -245,11 +244,6 @@ function Home() {
       <ProductGridSection
         title="Новые товары в Бишкеке"
         params={{ per_page: 12, orderby: "date", order: "desc" }}
-      />
-
-      <ProductGridSection
-        title="Товары со скидкой"
-        params={{ on_sale: true, per_page: 12 }}
       />
 
       <BestSellersSection />

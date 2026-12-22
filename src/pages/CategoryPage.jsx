@@ -23,7 +23,6 @@ import {
   attributeLabel,
   attributePrefixFor,
   attributesFor,
-  shopParentFor,
 } from "../api/catalogConfig.js";
 
 const PER_PAGE = 24;
@@ -32,7 +31,6 @@ const SORTS = {
   date: { orderby: "date", order: "desc", label: "Свежие объявления" },
   price: { orderby: "price", order: "asc", label: "По цене (сначала дешевле)" },
   "price-desc": { orderby: "price", order: "desc", label: "По цене (сначала дорогие)" },
-  popularity: { orderby: "popularity", order: "desc", label: "По популярности" },
 };
 
 const byName = (a, b) =>
@@ -40,14 +38,8 @@ const byName = (a, b) =>
 
 /* ---------- data: filters for one category ---------- */
 
-const STOCK_LABELS = {
-  instock: "В наличии",
-  outofstock: "Нет в наличии",
-  onbackorder: "Под заказ",
-};
-
 // Attributes for this category (or tag), their terms, per-term counts,
-// stock counts and price range — all from /products/collection-data.
+// and price range — all from /products/collection-data.
 function useCategoryFilters(categories, category, tagId) {
   const categoryId = category?.id;
   // tags have no product type, so no attribute filters for tag pages
@@ -92,11 +84,7 @@ function useCategoryFilters(categories, category, tagId) {
           }
         : null;
 
-      const stock = (collection.stock_status_counts || [])
-        .map((s) => ({ status: s.status, count: Number(s.count) }))
-        .filter((s) => s.count > 0);
-
-      return { groups, price, stock };
+      return { groups, price };
     },
     key,
   );
@@ -104,7 +92,6 @@ function useCategoryFilters(categories, category, tagId) {
   return {
     groups: data?.groups ?? [],
     price: data?.price ?? null,
-    stock: data?.stock ?? [],
     loading,
   };
 }
@@ -202,12 +189,6 @@ function Pagination({ page, totalPages, onChange }) {
 
   return (
     <nav className="Refrigerators-pagination" aria-label="Pagination">
-      {page > 1 && (
-        <button type="button" className="Refrigerators-page is-next" onClick={() => onChange(page - 1)}>
-          <i className="fas fa-angle-left"></i>
-          Prev
-        </button>
-      )}
       {pages.map((p, i) =>
         p === "…" ? (
           <span key={`dots-${i}`} className="Refrigerators-page is-dots">…</span>
@@ -262,20 +243,14 @@ function CategoryView({ categoryId, tagId }) {
   const {
     groups,
     price,
-    stock,
     loading: filtersLoading,
   } = useCategoryFilters(categories, category, tag ? tagId : null);
 
-  // Sub-categories (e.g. 457 Електроника → its shops). Same data as
-  // /products/categories?parent=457, but the API ignores ?parent=, so we filter here.
+  // Sub-categories. Same data as /products/categories?parent=ID,
+  // but the API ignores ?parent=, so we filter the full list here.
   const children = categoryChildren(categories, categoryId).sort(byName);
-  const brands = children.filter((c) => c.image);
-  const plainChildren = children.filter((c) => !c.image);
-  const shops = category
-    ? categoryChildren(categories, shopParentFor(categories, category)).sort(byName)
-    : [];
 
-  const [closed, setClosed] = useState({ shops: true });
+  const [closed, setClosed] = useState({});
   const [sort, setSort] = useState("date");
 
   // page lives in the URL (?page=2) so links and the back button keep it
@@ -291,8 +266,7 @@ function CategoryView({ categoryId, tagId }) {
   // Draft = what the sidebar shows; applied = what the product request uses ("Фильтр" button).
   const [draftTerms, setDraftTerms] = useState({}); // { taxonomy: Set(termId) }
   const [draftPrice, setDraftPrice] = useState(null); // [min, max] in сом
-  const [draftStock, setDraftStock] = useState(new Set()); // "instock", ...
-  const [applied, setApplied] = useState({ terms: {}, price: null, stock: [] });
+  const [applied, setApplied] = useState({ terms: {}, price: null });
 
   useEffect(() => {
     if (price) setDraftPrice([price.min, price.max]);
@@ -311,7 +285,6 @@ function CategoryView({ categoryId, tagId }) {
     attributes: Object.entries(applied.terms)
       .filter(([, ids]) => ids.length > 0)
       .map(([attribute, ids]) => ({ attribute, term_id: ids, operator: "in" })),
-    stock_status: applied.stock, // e.g. ["instock"]
   };
   const productsKey = JSON.stringify(productParams);
   const { data, loading, error } = useApi(
@@ -336,16 +309,8 @@ function CategoryView({ categoryId, tagId }) {
     );
     const priceChanged =
       draftPrice && price && (draftPrice[0] > price.min || draftPrice[1] < price.max);
-    setApplied({ terms, price: priceChanged ? draftPrice : null, stock: [...draftStock] });
+    setApplied({ terms, price: priceChanged ? draftPrice : null });
     setPage(1);
-  };
-
-  const toggleStock = (status) => {
-    setDraftStock((current) => {
-      const set = new Set(current);
-      set.has(status) ? set.delete(status) : set.add(status);
-      return set;
-    });
   };
 
   const changePage = (p) => {
@@ -377,44 +342,46 @@ function CategoryView({ categoryId, tagId }) {
             <div className="col-span-12 md:col-span-9 md:col-start-4 md:row-start-1">
               <div className="Refrigerators-content">
                 <div className="Refrigerators-toolbar">
-                  <div className="grid grid-cols-3 md:grid-cols-5">
-                    {brands.map((b) => (
-                      <div key={b.id}>
-                        <Link to={categoryLink(b)} className="Refrigerators-brand" title={decodeHtml(b.name)}>
-                          <img src={b.image.thumbnail || b.image.src} alt={decodeHtml(b.name)} />
-                        </Link>
-                      </div>
-                    ))}
-                    <div className="col-span-3 md:col-span-2 md:col-start-4">
-                      <div className="Refrigerators-sort">
-                        <select
-                          aria-label="Сортировка"
-                          value={sort}
-                          onChange={(e) => {
-                            setSort(e.target.value);
-                            setPage(1);
-                          }}
-                        >
-                          {Object.entries(SORTS).map(([value, s]) => (
-                            <option key={value} value={value}>{s.label}</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+                  <div className="Refrigerators-sort">
+                    <select
+                      aria-label="Сортировка"
+                      value={sort}
+                      onChange={(e) => {
+                        setSort(e.target.value);
+                        setPage(1);
+                      }}
+                    >
+                      {Object.entries(SORTS).map(([value, s]) => (
+                        <option key={value} value={value}>{s.label}</option>
+                      ))}
+                    </select>
                   </div>
-                </div>
 
-                {plainChildren.length > 0 && (
-                  <ul className="Refrigerators-subcats">
-                    {plainChildren.map((c) => (
-                      <li key={c.id}>
-                        <Link to={categoryLink(c)}>
-                          {decodeHtml(c.name)} <span>({c.count})</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                  {/* Sub-category tiles (as on tabilga.kg): image, name and count from the API */}
+                  {children.length > 0 && (
+                    <ul className="Refrigerators-subcat-grid">
+                      {children.map((c) => (
+                        <li key={c.id}>
+                          <Link to={categoryLink(c)}>
+                            {c.image && (
+                              <img
+                                src={c.image.thumbnail || c.image.src}
+                                alt={c.image.alt || decodeHtml(c.name)}
+                                width="100"
+                                height="100"
+                                loading="lazy"
+                              />
+                            )}
+                            <span>
+                              {decodeHtml(c.name)}
+                              <strong>({c.count})</strong>
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
 
                 {loading && <p className="homeStatus">Загрузка...</p>}
                 {error && <p className="homeStatus">Не удалось загрузить товары.</p>}
@@ -481,25 +448,6 @@ function CategoryView({ categoryId, tagId }) {
                     </FilterGroup>
                   )}
 
-                  {stock.length > 0 && (
-                    <FilterGroup id="stock" title="Наличие" closed={closed.stock} onToggle={toggleGroup}>
-                      <ul className="Refrigerators-filter-list">
-                        {stock.map((s) => (
-                          <li key={s.status}>
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={draftStock.has(s.status)}
-                                onChange={() => toggleStock(s.status)}
-                              />
-                              <span>{STOCK_LABELS[s.status] ?? s.status} ({s.count})</span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                    </FilterGroup>
-                  )}
-
                   {filtersLoading && <p className="homeStatus">Загрузка фильтров...</p>}
 
                   {groups.map(({ attribute, label, terms }) => (
@@ -519,27 +467,13 @@ function CategoryView({ categoryId, tagId }) {
                                 checked={draftTerms[attribute.taxonomy]?.has(term.id) ?? false}
                                 onChange={() => toggleTerm(attribute.taxonomy, term.id)}
                               />
-                              <span>{decodeHtml(term.name)} ({term.count})</span>
+                              <span>{decodeHtml(term.name)}</span>
                             </label>
                           </li>
                         ))}
                       </ul>
                     </FilterGroup>
                   ))}
-
-                  {shops.length > 0 && (
-                    <FilterGroup id="shops" title="Магазины" closed={closed.shops} onToggle={toggleGroup}>
-                      <ul className="Refrigerators-filter-list">
-                        {shops.map((shop) => (
-                          <li key={shop.id}>
-                            <Link to={categoryLink(shop)}>
-                              {decodeHtml(shop.name)} ({shop.count})
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </FilterGroup>
-                  )}
 
                   <button type="submit" className="Refrigerators-filter-button">Фильтр</button>
                 </form>

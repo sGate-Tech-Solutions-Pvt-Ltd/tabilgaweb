@@ -20,9 +20,6 @@ const CATALOG_MENU = [
   { match: "вытяжк", label: "Вытяжки", icon: "/images/catalog/hood.jpg" },
   { id: 112, label: "Кондиционеры" },
   { id: 517, label: "Обогреватели", icon: "/images/catalog/heater.png" },
-  // parents: open a page listing their sub-categories (shops), then products
-  { id: 457, label: "Магазины электроники" },
-  { id: 309, label: "Магазины мебели" },
 ];
 
 function Header() {
@@ -271,7 +268,7 @@ function Header() {
                               {item.icon && (
                                 <img src={item.icon} alt="" width="25" height="25" />
                               )}
-                              {item.label}
+                              <span className="header-catalog-label">{item.label}</span>
                             </Link>
                           </li>
                         );
