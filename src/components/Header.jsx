@@ -4,22 +4,22 @@ import logo from "../../public/images/tabilga-logo.png";
 import { categoryLink, findCategoryByName, useCategories } from "../api/woocommerce.js";
 
 /*
- * Catalog menu. `path` is the category's URL on tabilga.kg (same on this site);
- * otherwise `id` (WooCommerce category id) or `match` (by name) finds it at runtime.
+ * Catalog menu. Links go to /category/:id. `id` is the WooCommerce category id;
+ * where it isn't known, `match` finds the category by name at runtime.
  */
 const CATALOG_MENU = [
-  { path: "/tehnika-kuhni/holodilniki-i-morozilnye-kamery/dvuhkamernye-holodilniki/", label: "Холодильники", icon: "/images/catalog/fridge.png" },
-  { path: "/mebel/", label: "Мебель", icon: "/images/catalog/sofa.png" },
-  { path: "/stiralnyye-mashiny/", label: "Стиральные Машины", icon: "/images/catalog/washing-machine.png" },
-  { path: "/tehnika-kuhni/gazovyye-plity/", label: "Газовые Плиты", icon: "/images/catalog/stove.png" },
-  { path: "/televizory/", label: "Телевизоры", icon: "/images/catalog/tv.png" },
-  { path: "/pylesos/", label: "Пылесосы", icon: "/images/catalog/vacuum-cleaner.png" },
-  { path: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/multivarki/", label: "Мультиварки", icon: "/images/catalog/multicooker.png" },
-  { path: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/mikrovolnovye-pechi/", label: "Микроволновые печи", icon: "/images/catalog/microwave.png" },
-  { path: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/mini-duhovki/", label: "Мини духовки", icon: "/images/catalog/oven.png" },
+  { id: 52, label: "Холодильники", icon: "/images/catalog/fridge.png" },
+  { id: 100, label: "Мебель", icon: "/images/catalog/sofa.png" },
+  { id: 101, label: "Стиральные Машины", icon: "/images/catalog/washing-machine.png" },
+  { id: 138, label: "Газовые Плиты", icon: "/images/catalog/stove.png" },
+  { id: 150, label: "Телевизоры", icon: "/images/catalog/tv.png" },
+  { id: 214, label: "Пылесосы", icon: "/images/catalog/vacuum-cleaner.png" },
+  { match: "мультиварк", label: "Мультиварки", icon: "/images/catalog/multicooker.png" },
+  { match: "микроволнов", label: "Микроволновые печи", icon: "/images/catalog/microwave.png" },
+  { match: "мини духовк", label: "Мини духовки", icon: "/images/catalog/oven.png" },
   { match: "вытяжк", label: "Вытяжки", icon: "/images/catalog/hood.jpg" },
-  { path: "/air-konditsionery/", label: "Кондиционеры" },
-  { path: "/obogrevateli/", label: "Обогреватели", icon: "/images/catalog/heater.png" },
+  { id: 112, label: "Кондиционеры" },
+  { id: 517, label: "Обогреватели", icon: "/images/catalog/heater.png" },
   // parents: open a page listing their sub-categories (shops), then products
   { id: 457, label: "Магазины электроники" },
   { id: 309, label: "Магазины мебели" },
@@ -265,16 +265,12 @@ function Header() {
                   >
                     <ul>
                       {CATALOG_MENU.map((item) => {
-                        // `path` = same URL as on tabilga.kg; `id` / `match` resolve once categories load
-                        const category = item.path
-                          ? null
-                          : item.id
-                            ? categories?.find((c) => c.id === item.id)
-                            : findCategoryByName(categories, item.match);
-                        const to = item.path ?? (category ? categoryLink(category) : "#");
+                        const category = item.id
+                          ? categories?.find((c) => c.id === item.id)
+                          : findCategoryByName(categories, item.match);
                         return (
                           <li key={item.label}>
-                            <Link to={to} onClick={catalog.close}>
+                            <Link to={category ? categoryLink(category) : "#"} onClick={catalog.close}>
                               {item.icon && (
                                 <img src={item.icon} alt="" width="25" height="25" />
                               )}

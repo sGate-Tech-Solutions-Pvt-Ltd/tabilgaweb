@@ -56,7 +56,7 @@ function ProductCard({ product }) {
               alt=""
               width="600"
               height="600"
-              loading="lazy" 
+              loading="lazy"
             />
           )}
         </Link>
@@ -173,13 +173,10 @@ function BestSellersSection() {
   const loading = newest.loading || randomPool.loading;
   const error = newest.error || randomPool.error;
 
-  // pick the random two once per page load (not on every re-render)
-  const [randomSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   let columns = [];
   if (newest.data && randomPool.data) {
-    const newestIds = new Set(newest.data.map((p) => p.id));
-    const randomTwo = shuffleWithSeed(randomPool.data, randomSeed)
-      .filter((p) => !newestIds.has(p.id))
+    const randomTwo = [...randomPool.data]
+      .sort(() => Math.random() - 0.5)
       .slice(0, 2);
     columns = [newest.data, randomTwo, newest.data];
   }

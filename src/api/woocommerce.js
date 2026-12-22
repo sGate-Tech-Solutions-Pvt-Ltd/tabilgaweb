@@ -44,18 +44,11 @@ export const getProductsByTag = (tagId, params = {}, signal) =>
  */
 export const getProduct = (id, signal) => request(`/products/${id}`, {}, signal);
 
-// Same product by slug (the last part of its tabilga.kg URL).
-// The Store API ignores ?slug= (it returns the newest products), so look the
-// id up in the WordPress REST API first: /wp/v2/product?slug=... → [{ id }]
+// Same product by slug: /products?slug=... returns an array
 export async function getProductBySlug(slug, signal) {
-  const url = new URL("https://www.tabilga.kg/wp-json/wp/v2/product");
-  url.searchParams.set("slug", slug);
-  url.searchParams.set("_fields", "id");
-  const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const [found] = await res.json();
-  if (!found) throw new Error("Product not found");
-  return getProduct(found.id, signal);
+  const [product] = await request("/products", { slug }, signal);
+  if (!product) throw new Error("Product not found");
+  return product;
 }
 
 /**
@@ -154,35 +147,7 @@ export function findCategoryByName(categories, text) {
     .sort((a, b) => b.count - a.count)[0] ?? null;
 }
 
-/*
- * Same URLs as tabilga.kg: the category's WordPress permalink path,
- * e.g. https://www.tabilga.kg/stiralnyye-mashiny/ → /stiralnyye-mashiny/
- * Categories from /products/categories carry `permalink`, the ones inside
- * a product carry `link`. Without either, fall back to /category/:id.
- */
-export function categoryPath(category) {
-  const url = category?.permalink || category?.link;
-  if (!url) return null;
-  try {
-    return new URL(url).pathname;
-  } catch {
-    return null;
-  }
-}
-
-export const categoryLink = (category) => categoryPath(category) ?? `/category/${category.id}`;
-
-// "/Stiralnyye-Mashiny" and "/stiralnyye-mashiny/" → "/stiralnyye-mashiny/"
-const normalizePath = (path) => `/${decodeURIComponent(path).toLowerCase().replace(/^\/+|\/+$/g, "")}/`;
-
-// The category whose tabilga.kg URL is this path (for the catch-all route).
-export function findCategoryByPath(categories, path) {
-  const wanted = normalizePath(path);
-  return (categories || []).find((c) => {
-    const p = categoryPath(c);
-    return p && normalizePath(p) === wanted;
-  }) ?? null;
-}
+export const categoryLink = (category) => `/category/${category.id}`;
 
 // Product list for a tag: /products?tag=ID (same page component as categories)
 export const tagPageLink = (tag) => `/tag/${tag.id}`;
@@ -253,13 +218,7 @@ export function productBadge(product) {
   return null;
 }
 
-// Same URL as on tabilga.kg: the permalink path, e.g. /kuhonnyj-garnitur-gabrijella-new/
 export function productLink(product) {
-  try {
-    if (product.permalink) return new URL(product.permalink).pathname;
-  } catch {
-    /* fall through */
-  }
   return `/product-details?id=${product.id}`;
 }
 
