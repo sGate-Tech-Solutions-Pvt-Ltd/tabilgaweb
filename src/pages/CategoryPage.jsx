@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import {
   categoryChildren,
   categoryLink,
   categoryTrail,
   decodeHtml,
+  findCategoryByPath,
   fromMinor,
   getAllTags,
   getAttributes,
@@ -19,6 +20,7 @@ import {
   useApi,
   useCategories,
 } from "../api/woocommerce.js";
+import ProductDetails from "../cart/ProductDetails.jsx";
 import {
   attributeLabel,
   attributePrefixFor,
@@ -250,6 +252,17 @@ function CategoryView({ categoryId, tagId }) {
   // but the API ignores ?parent=, so we filter the full list here.
   const children = categoryChildren(categories, categoryId).sort(byName);
 
+  // As on tabilga.kg:
+  // - furniture (/mebel/): sub-categories as image tiles
+  // - appliances (/stiralnyye-mashiny/ …): brand logos next to the sort box,
+  //   brands without a logo as a plain link list below
+  const isFurniture = categoryTrail(categories, category).some((c) =>
+    decodeHtml(c.name).toLowerCase().includes("мебел"),
+  );
+  const brands = isFurniture ? [] : children.filter((c) => c.image);
+  const plainChildren = isFurniture ? [] : children.filter((c) => !c.image);
+  const tileChildren = isFurniture ? children : [];
+
   const [closed, setClosed] = useState({});
   const [sort, setSort] = useState("date");
 
@@ -266,14 +279,22 @@ function CategoryView({ categoryId, tagId }) {
   // Draft = what the sidebar shows; applied = what the product request uses ("Фильтр" button).
   const [draftTerms, setDraftTerms] = useState({}); // { taxonomy: Set(termId) }
   const [draftPrice, setDraftPrice] = useState(null); // [min, max] in сом
-  const [applied, setApplied] = useState({ terms: {}, price: null });
+  const [draftBrands, setDraftBrands] = useState(new Set()); // sub-category ids
+  const [applied, setApplied] = useState({ terms: {}, price: null, brands: [] });
+
+  // Categories like "Стиральные Машины" have no brand attribute in the store,
+  // but their brands are sub-categories — offer those as the "Брэнд" filter.
+  const brandOptions =
+    !isFurniture && !groups.some((g) => g.label === "Брэнд") ? children.filter((c) => c.count > 0) : [];
 
   useEffect(() => {
     if (price) setDraftPrice([price.min, price.max]);
   }, [price]);
 
   const productParams = {
-    ...(categoryId ? { category: categoryId } : { tag: tagId }),
+    ...(categoryId
+      ? { category: applied.brands.length ? applied.brands.join(",") : categoryId }
+      : { tag: tagId }),
     page,
     per_page: PER_PAGE,
     orderby: SORTS[sort].orderby,
@@ -309,8 +330,16 @@ function CategoryView({ categoryId, tagId }) {
     );
     const priceChanged =
       draftPrice && price && (draftPrice[0] > price.min || draftPrice[1] < price.max);
-    setApplied({ terms, price: priceChanged ? draftPrice : null });
+    setApplied({ terms, price: priceChanged ? draftPrice : null, brands: [...draftBrands] });
     setPage(1);
+  };
+
+  const toggleBrand = (id) => {
+    setDraftBrands((current) => {
+      const set = new Set(current);
+      set.has(id) ? set.delete(id) : set.add(id);
+      return set;
+    });
   };
 
   const changePage = (p) => {
@@ -342,25 +371,50 @@ function CategoryView({ categoryId, tagId }) {
             <div className="col-span-12 md:col-span-9 md:col-start-4 md:row-start-1">
               <div className="Refrigerators-content">
                 <div className="Refrigerators-toolbar">
-                  <div className="Refrigerators-sort">
-                    <select
-                      aria-label="Сортировка"
-                      value={sort}
-                      onChange={(e) => {
-                        setSort(e.target.value);
-                        setPage(1);
-                      }}
-                    >
-                      {Object.entries(SORTS).map(([value, s]) => (
-                        <option key={value} value={value}>{s.label}</option>
-                      ))}
-                    </select>
+                  {/* brand logos (sub-categories with an image), sort box in the last slot */}
+                  <div className="grid grid-cols-3 md:grid-cols-5">
+                    {brands.map((b) => (
+                      <div key={b.id}>
+                        <Link to={categoryLink(b)} className="Refrigerators-brand" title={decodeHtml(b.name)}>
+                          <img src={b.image.thumbnail || b.image.src} alt={decodeHtml(b.name)} />
+                        </Link>
+                      </div>
+                    ))}
+                    <div className="col-span-3 md:col-span-2 md:col-start-4">
+                      <div className="Refrigerators-sort">
+                        <select
+                          aria-label="Сортировка"
+                          value={sort}
+                          onChange={(e) => {
+                            setSort(e.target.value);
+                            setPage(1);
+                          }}
+                        >
+                          {Object.entries(SORTS).map(([value, s]) => (
+                            <option key={value} value={value}>{s.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Sub-category tiles (as on tabilga.kg): image, name and count from the API */}
-                  {children.length > 0 && (
+                  {/* brands without a logo */}
+                  {plainChildren.length > 0 && (
+                    <ul className="Refrigerators-subcats">
+                      {plainChildren.map((c) => (
+                        <li key={c.id}>
+                          <Link to={categoryLink(c)}>
+                            {decodeHtml(c.name)} <span>({c.count})</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {/* furniture: sub-category tiles (as on tabilga.kg/mebel/) */}
+                  {tileChildren.length > 0 && (
                     <ul className="Refrigerators-subcat-grid">
-                      {children.map((c) => (
+                      {tileChildren.map((c) => (
                         <li key={c.id}>
                           <Link to={categoryLink(c)}>
                             {c.image && (
@@ -448,6 +502,25 @@ function CategoryView({ categoryId, tagId }) {
                     </FilterGroup>
                   )}
 
+                  {brandOptions.length > 0 && (
+                    <FilterGroup id="brands" title="Брэнд" closed={closed.brands} onToggle={toggleGroup}>
+                      <ul className="Refrigerators-filter-list">
+                        {brandOptions.map((b) => (
+                          <li key={b.id}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={draftBrands.has(b.id)}
+                                onChange={() => toggleBrand(b.id)}
+                              />
+                              <span>{decodeHtml(b.name)}</span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    </FilterGroup>
+                  )}
+
                   {filtersLoading && <p className="homeStatus">Загрузка фильтров...</p>}
 
                   {groups.map(({ attribute, label, terms }) => (
@@ -500,6 +573,43 @@ function CategoryPage({ id, type = "category" }) {
   ) : (
     <CategoryView key={`c${numericId}`} categoryId={numericId} />
   );
+}
+
+/*
+ * Catch-all route, same URLs as tabilga.kg:
+ * - /stiralnyye-mashiny/, /tehnika-kuhni/gazovyye-plity/ → that category
+ * - /kuhonnyj-garnitur-gabrijella-new/ (any other single segment) → that product
+ */
+export function CategoryByPath() {
+  const { pathname } = useLocation();
+  const categories = useCategories();
+
+  if (!categories) {
+    return (
+      <div className="container">
+        <p className="homeStatus">Загрузка...</p>
+      </div>
+    );
+  }
+
+  const category = findCategoryByPath(categories, pathname);
+
+  // Not a category: tabilga.kg product URLs are one segment, /<product-slug>/
+  const segments = pathname.split("/").filter(Boolean);
+  if (!category && segments.length === 1) {
+    const slug = decodeURIComponent(segments[0]);
+    return <ProductDetails key={slug} slug={slug} />;
+  }
+
+  if (!category) {
+    return (
+      <div className="container">
+        <p className="homeStatus">Страница не найдена.</p>
+      </div>
+    );
+  }
+
+  return <CategoryView key={`c${category.id}`} categoryId={category.id} />;
 }
 
 export default CategoryPage;

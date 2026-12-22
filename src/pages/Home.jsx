@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   decodeHtml,
@@ -8,6 +9,7 @@ import {
   priceHtml,
   productBadge,
   productLink,
+  shuffleWithSeed,
   tagPageLink,
   truncate,
   useApi,
@@ -69,12 +71,36 @@ function ProductCard({ product }) {
   );
 }
 
-function ProductGridSection({ title, params }) {
-  const key = JSON.stringify(params);
-  const { data, loading, error } = useApi(
-    (signal) => getProducts(params, signal),
-    key,
+/*
+ * "Новые товары в Бишкеке", as on tabilga.kg: the 8 newest products by date,
+ * then 10 more. The live site picks those 10 on the server in a way the
+ * Store API can't reproduce, so (same as main) they come from the popular
+ * products, shuffled once per page load.
+ */
+function NewProductsSection({ title, dateCount = 8, poolSize = 40, extraCount = 10 }) {
+  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+
+  const newest = useApi(
+    (signal) => getProducts({ per_page: dateCount, orderby: "date", order: "desc" }, signal),
+    "new-products",
   );
+  const pool = useApi(
+    (signal) => getProducts({ per_page: poolSize, orderby: "popularity", order: "desc" }, signal),
+    `new-products-pool-${seed}`,
+  );
+
+  const loading = newest.loading || pool.loading;
+  const error = newest.error || pool.error;
+
+  let shown = null;
+  if (newest.data && pool.data) {
+    const usedIds = new Set(newest.data.map((p) => p.id));
+    const extra = shuffleWithSeed(pool.data, seed)
+      .filter((p) => !usedIds.has(p.id))
+      .slice(0, extraCount);
+    shown = [...newest.data, ...extra];
+  }
+
   return (
     <section className="hProductMain">
       <div className="container">
@@ -82,16 +108,13 @@ function ProductGridSection({ title, params }) {
           <h2>{title}</h2>
         </div>
 
-        <SectionStatus loading={loading} error={error} empty={data?.length === 0} />
+        <SectionStatus loading={loading} error={error} empty={shown?.length === 0} />
 
-        {data?.length > 0 && (
+        {shown?.length > 0 && (
           <div className="hProductinn">
             <div className="grid grid-cols-12">
-              {data.map((product) => (
-                <div
-                  key={product.id}
-                  className="col-span-12 md:col-span-4 lg:col-span-3"
-                >
+              {shown.map((product) => (
+                <div key={product.id} className="col-span-12 md:col-span-4 lg:col-span-3">
                   <ProductCard product={product} />
                 </div>
               ))}
@@ -136,15 +159,34 @@ function SmallProductItem({ product }) {
 }
 
 function BestSellersSection() {
-  const { data, loading, error } = useApi(
-    (signal) =>
-      getProducts({ per_page: 6, orderby: "popularity", order: "desc" }, signal),
-    "bestsellers",
+  // As on tabilga.kg: columns 1 & 3 are a "latest 2 by date" widget (the same
+  // two newest products in both), column 2 is a "random" widget that changes
+  // on every page load. The Store API has no orderby=rand, so the random
+  // column is drawn from a pool with Math.random().
+  const newest = useApi(
+    (signal) => getProducts({ per_page: 2, orderby: "date", order: "desc" }, signal),
+    "bestsellers-date",
+  );
+  const randomPool = useApi(
+    (signal) => getProducts({ per_page: 40, orderby: "date", order: "desc" }, signal),
+    "bestsellers-random-pool",
   );
 
-  // 3 columns × 2 items, same layout as the original design
-  const columns = data ? [data.slice(0, 2), data.slice(2, 4), data.slice(4, 6)] : [];
-  console.log("BestSellersSection data:", columns);
+  const loading = newest.loading || randomPool.loading;
+  const error = newest.error || randomPool.error;
+
+  // pick the random two once per page load (not on every re-render)
+  const [randomSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+  let columns = [];
+  if (newest.data && randomPool.data) {
+    const newestIds = new Set(newest.data.map((p) => p.id));
+    const randomTwo = shuffleWithSeed(randomPool.data, randomSeed)
+      .filter((p) => !newestIds.has(p.id))
+      .slice(0, 2);
+    columns = [newest.data, randomTwo, newest.data];
+  }
+  const data = columns.length ? columns.flat() : null;
+
   return (
     <section className="hsmallMain">
       <div className="container">
@@ -174,24 +216,24 @@ function BestSellersSection() {
 
 /*
  * Home category tiles.
- * - link: our category page (/category/:id). `categoryId` where known,
+ * - path: the tile's URL on tabilga.kg (same here, e.g. /stiralnyye-mashiny/);
  *   otherwise `match` finds the category by name.
  * - tag (/products/tags): product count in the tooltip. Tags have no image,
  *   so icons are local files. Falls back to our tag page (/tag/:id).
  */
 const HOME_TILES = [
-  { categoryId: 52, tagId: 380, label: "Холодильники", icon: "/images/home/fridge.png" },
-  { categoryId: 100, label: "Мебель", icon: "/images/home/furniture.png" },
-  { categoryId: 101, tagId: 377, label: "Стиральные Машины", icon: "/images/home/washing-machine.png" },
-  { categoryId: 138, tagId: 304, label: "Газовые Плиты", icon: "/images/home/gas-stove.png" },
-  { categoryId: 150, tagId: 267, label: "Телевизоры", icon: "/images/home/tv.png" },
-  { categoryId: 214, tagId: 378, label: "Пылесосы", icon: "/images/home/vacuum-cleaner.png" },
-  { match: "микроволнов", tagId: 511, label: "Микроволновые печи", icon: "/images/home/microwave.png" },
-  { match: "мини духовк", tagId: 423, label: "Мини духовки", icon: "/images/home/mini-oven.png" },
-  { match: "мультиварк", tagId: 436, label: "Мультиварки", icon: "/images/home/multicooker.png" },
-  { categoryId: 431, tagId: 426, label: "Водо\u00adнагреватели", icon: "/images/home/water-heater.png" },
-  { categoryId: 517, tagId: 518, label: "Обогреватели", icon: "/images/home/heater.png" },
-  { label: "Благотвори\u00adтельность", icon: "/images/home/charity.png" },
+  { path: "/tehnika-kuhni/holodilniki-i-morozilnye-kamery/dvuhkamernye-holodilniki/", tagId: 380, label: "Холодильники", icon: "/images/home/fridge.png" },
+  { path: "/mebel/", label: "Мебель", icon: "/images/home/furniture.png" },
+  { path: "/stiralnyye-mashiny/", tagId: 377, label: "Стиральные Машины", icon: "/images/home/washing-machine.png" },
+  { path: "/tehnika-kuhni/gazovyye-plity/", tagId: 304, label: "Газовые Плиты", icon: "/images/home/gas-stove.png" },
+  { path: "/televizory/", tagId: 267, label: "Телевизоры", icon: "/images/home/tv.png" },
+  { path: "/pylesos/", tagId: 378, label: "Пылесосы", icon: "/images/home/vacuum-cleaner.png" },
+  { path: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/mikrovolnovye-pechi/", tagId: 511, label: "Микроволновые печи", icon: "/images/home/microwave.png" },
+  { path: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/mini-duhovki/", tagId: 423, label: "Мини духовки", icon: "/images/home/mini-oven.png" },
+  { path: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/multivarki/", tagId: 436, label: "Мультиварки", icon: "/images/home/multicooker.png" },
+  { path: "/vodonagrevateli/", tagId: 426, label: "Водо\u00adнагреватели", icon: "/images/home/water-heater.png" },
+  { path: "/obogrevateli/", tagId: 518, label: "Обогреватели", icon: "/images/home/heater.png" },
+  { path: "/charity/", label: "Благотвори\u00adтельность", icon: "/images/home/charity.png" },
 ];
 
 function CategoryGrid() {
@@ -204,10 +246,9 @@ function CategoryGrid() {
         <div className="grid grid-cols-12 gap-y-5">
           {HOME_TILES.map((item) => {
             const tag = tags?.find((t) => t.id === item.tagId);
-            const category = item.categoryId
-              ? categories?.find((c) => c.id === item.categoryId)
-              : item.match && findCategoryByName(categories, item.match);
-            const to = category ? categoryLink(category) : tag ? tagPageLink(tag) : "#";
+            // `path` = the same URL as on tabilga.kg (links right away, no API wait)
+            const category = !item.path && item.match && findCategoryByName(categories, item.match);
+            const to = item.path ?? (category ? categoryLink(category) : tag ? tagPageLink(tag) : "#");
             const isExternal = /^https?:/.test(to);
             const title = tag ? `${decodeHtml(tag.name)} (${tag.count})` : undefined;
 
@@ -241,10 +282,7 @@ function Home() {
     <>
       <CategoryGrid />
 
-      <ProductGridSection
-        title="Новые товары в Бишкеке"
-        params={{ per_page: 12, orderby: "date", order: "desc" }}
-      />
+      <NewProductsSection title="Новые товары в Бишкеке" />
 
       <BestSellersSection />
 

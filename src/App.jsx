@@ -5,7 +5,7 @@ import ProductDetails from "./cart/ProductDetails.jsx";
 import Checkout from "./cart/Checkout.jsx";
 import Login from "./account/Login.jsx";
 import ForgotPassword from "./account/ForgotPassword.jsx";
-import CategoryPage from "./pages/CategoryPage.jsx";
+import CategoryPage, { CategoryByPath } from "./pages/CategoryPage.jsx";
 
 import './App.css'
 
@@ -22,6 +22,8 @@ function App() {
         <Route path="tag/:id" element={<CategoryPage type="tag" />} />
         {/* old URL kept working: 52 = fridges category */}
         <Route path="dvuhkamernye-holodilniki" element={<CategoryPage id={52} />} />
+        {/* tabilga.kg URLs: /stiralnyye-mashiny/, /tehnika-kuhni/gazovyye-plity/, ... (keep last) */}
+        <Route path="*" element={<CategoryByPath />} />
       </Route>
     </Routes>
   )
