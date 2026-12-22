@@ -1,10 +1,56 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import ProductGallery from "./ProductGallery.jsx";
 import DiscountProducts from "./DiscountProducts.jsx";
 
+function ProductDetailStickyBar({ className = "", hidden = false, barRef }) {
+  return (
+    <div ref={barRef} className={`ProductDetailsticky ${className}`.trim()} aria-hidden={hidden || undefined}>
+      <div className="ProductDetail-sticky-col ProductDetail-sticky-name">
+        <span>Стол-трансформер &quot;Арна&quot; (коричневый)</span>
+      </div>
+      <div className="ProductDetail-sticky-col">
+        <del className="ProductDetail-sticky-price">сом21,000.00</del>
+      </div>
+      <div className="ProductDetail-sticky-col staricons">
+        <span className="ProductDetail-sticky-stars" aria-label="Рейтинг 0 из 5">
+          <i className="fas fa-star" aria-hidden="true"></i>
+          <i className="fas fa-star" aria-hidden="true"></i>
+          <i className="fas fa-star" aria-hidden="true"></i>
+          <i className="fas fa-star" aria-hidden="true"></i>
+          <i className="fas fa-star" aria-hidden="true"></i>
+        </span>
+      </div>
+      <div className="ProductDetail-sticky-col">
+        <Link to="/checkout" className="ProductDetail-sticky-button" tabIndex={hidden ? -1 : undefined}>
+          <i className="fas fa-shopping-cart" aria-hidden="true"></i>
+          КУПИТЬ
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function ProductDetails() {
   const [captcha, setCaptcha] = useState("");
+  const inlineBarRef = useRef(null);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+
+  // Show the fixed bottom bar once the inline buy bar has scrolled out of view at the top.
+  useEffect(() => {
+    const handleScroll = () => {
+      const inlineBar = inlineBarRef.current;
+      if (!inlineBar) return;
+      setShowStickyBar(inlineBar.getBoundingClientRect().bottom <= 0);
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", handleScroll);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
+    };
+  }, []);
 
   return (
     <>
@@ -53,6 +99,11 @@ function ProductDetails() {
 
                 <h1 className="ProductDetail-title">🚗🚗 Лотерея-2027 идёт! 🎁 ВЫИГРАЙТЕ один из двух новых Changan Benben E-Star</h1>
                 <p className="ProductDetail-price">0.00сом</p>
+
+
+                <ProductDetailStickyBar barRef={inlineBarRef} />
+
+
 
                 <form
                   className="ProductDetail-form"
@@ -116,6 +167,13 @@ function ProductDetails() {
                     Перезвоните мне
                   </button>
                 </form>
+
+ 
+
+
+
+
+
 
                 <div className="ProductDetail-meta">
                   Категории:{" "}
@@ -332,29 +390,12 @@ function ProductDetails() {
 
     <DiscountProducts />
 
-    <div className="ProductDetail-sticky">
-      <div className="ProductDetail-sticky-col ProductDetail-sticky-name">
-        <span>Стол-трансформер &quot;Арна&quot; (коричневый)</span>
-      </div>
-      <div className="ProductDetail-sticky-col">
-        <del className="ProductDetail-sticky-price">сом21,000.00</del>
-      </div>
-      <div className="ProductDetail-sticky-col">
-        <span className="ProductDetail-sticky-stars" aria-label="Рейтинг 0 из 5">
-          <i className="fas fa-star" aria-hidden="true"></i>
-          <i className="fas fa-star" aria-hidden="true"></i>
-          <i className="fas fa-star" aria-hidden="true"></i>
-          <i className="fas fa-star" aria-hidden="true"></i>
-          <i className="fas fa-star" aria-hidden="true"></i>
-        </span>
-      </div>
-      <div className="ProductDetail-sticky-col">
-        <Link to="/checkout" className="ProductDetail-sticky-button">
-          <i className="fas fa-shopping-cart" aria-hidden="true"></i>
-          КУПИТЬ
-        </Link>
-      </div>
-    </div>
+    <ProductDetailStickyBar
+      className={`is-fixed${showStickyBar ? " is-visible" : ""}`}
+      hidden={!showStickyBar}
+    />
+
+   
     </>
   );
 }
