@@ -24,7 +24,7 @@ import {
 
 // Breadcrumb trail: the product category with the longest parent chain
 // (e.g. Пылесосы › для сухой уборки).
-function useProductTrail(product) {
+function useProductTrail(product) { 
   const categories = useCategories();
   return useMemo(() => {
     if (!product || !categories) return [];
