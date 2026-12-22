@@ -10,7 +10,7 @@ import {
   getProductBySlug,
   priceHtml,
   useApi,
-  useCategories,
+  useCategories, 
 } from "../api/woocommerce.js";
 
 /*
