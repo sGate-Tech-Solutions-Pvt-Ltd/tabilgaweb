@@ -446,6 +446,15 @@
 }
 
 @media (max-width: 767px) {
+  .Blog-title {
+    margin-bottom: 20px;
+    font-size: 26px;
+  }
+
+  .Blog-card-title {
+    font-size: 22px;
+  }
+
   .Refrigerators {
     padding-top: 30px;
   }

@@ -32,7 +32,7 @@ function Footer() {
 
                   <ul className="footer-links">
                     <li>
-                      <Link to="#">Лотерея</Link>
+                      <Link to="/lotereya/">Лотерея</Link>
                     </li>
                     <li>
                       <Link to="mailto:tabilgatrading@gmail.com">

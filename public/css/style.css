@@ -2406,9 +2406,9 @@ button.Refrigerators-page:hover,
 }
 
 /* sidebar filter */
+/* scrolls with the page, as on tabilga.kg: a sticky sidebar taller than the
+   screen (6+ filter groups) hid its last groups and the "Фильтр" button */
 .Refrigerators-sidebar {
-  position: sticky;
-  top: 50px;
   margin: 55px 17px 0 0;
   padding: 15px;
   border-radius: 4px;
@@ -2600,4 +2600,198 @@ button.Refrigerators-page:hover,
 .Refrigerators-filter-button:hover {
   background: #ffe500;
   color: #243546;
+}
+
+/* ---------- blog: /charity/, /lotereya/, posts (as on tabilga.kg) ---------- */
+
+.Blog {
+  padding: 40px 0 60px;
+  background: #fff;
+}
+
+.Blog-title {
+  margin: 0 0 30px;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  color: #243546;
+}
+
+.Blog-card {
+  margin-bottom: 30px;
+  padding: 12px 10px 20px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #f7f7f7;
+}
+
+.Blog-card-title {
+  margin: 0 0 20px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #243546;
+}
+
+.Blog-card-title a {
+  color: inherit;
+}
+
+.Blog-card-title a:hover {
+  color: #2449ce;
+}
+
+.Blog-meta {
+  margin-bottom: 25px;
+  font-size: 14px;
+  color: #8a9099;
+}
+
+.Blog-author {
+  color: #2449ce;
+}
+
+.Blog-meta-sep {
+  margin: 0 8px;
+}
+
+.Blog-card-image {
+  display: block;
+  margin-bottom: 20px;
+}
+
+.Blog-card-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.Blog-excerpt,
+.Blog-content {
+  font-size: 16px;
+  line-height: 1.6;
+  color: #243546;
+  overflow-wrap: anywhere;
+}
+
+.Blog-excerpt p,
+.Blog-content p {
+  margin: 0 0 1em;
+}
+
+/* post bodies come from the WordPress editor: keep their media inside the column */
+.Blog-content img,
+.Blog-content video,
+.Blog-content iframe {
+  max-width: 100%;
+  height: auto;
+}
+
+.Blog-content img.emoji {
+  display: inline;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.1em;
+}
+
+.Blog-content a {
+  color: #2449ce;
+}
+
+.Blog-pagination {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.Blog-pagination button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 4px;
+  background: #2449ce;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.Blog-pagination button.is-newer {
+  margin-left: auto;
+}
+
+.Blog-pagination button:hover {
+  background: #ffe500;
+  color: #243546;
+}
+
+.Blog-search {
+  display: flex;
+  gap: 10px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e5e7e8;
+}
+
+.Blog-search input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #e5e7e8;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.Blog-search input:focus {
+  border-color: #2449ce;
+}
+
+.Blog-search button {
+  flex: 0 0 36px;
+  height: 36px;
+  margin-top: 2px;
+  border: 0;
+  border-radius: 3px;
+  background: #2449ce;
+  color: #fff;
+  cursor: pointer;
+}
+
+.Blog-widget {
+  padding: 20px 0;
+  border-bottom: 1px solid #e5e7e8;
+}
+
+.Blog-widget-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #243546;
+}
+
+.Blog-widget ul {
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.Blog-widget li {
+  font-size: 13px;
+  line-height: 28px;
+  text-transform: uppercase;
+  color: #243546;
+}
+
+.Blog-widget a {
+  color: #243546;
+}
+
+.Blog-widget a:hover {
+  color: #2449ce;
 }
