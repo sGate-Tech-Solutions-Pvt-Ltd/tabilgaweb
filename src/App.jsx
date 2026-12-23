@@ -6,7 +6,6 @@ import ProductDetails from "./cart/ProductDetails.jsx";
 import Checkout from "./cart/Checkout.jsx";
 import Login from "./account/Login.jsx";
 import ForgotPassword from "./account/ForgotPassword.jsx";
-import Refrigerators from "./components/Refrigerators.jsx";
 import Mebel from "./components/Mebel.jsx";
 import Charity from "./components/Charity.jsx";
 import CharityDetails from "./components/CharityDetails.jsx";
@@ -34,7 +33,8 @@ function App() {
         <Route path="checkout" element={<Checkout />} />
         <Route path="login" element={<Login />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
-        <Route path="dvuhkamernye-holodilniki" element={<Refrigerators />} />
+        {/* old URL kept working: 52 = fridges category (dynamic page, brand logos link to brand pages) */}
+        <Route path="dvuhkamernye-holodilniki" element={<CategoryPage id={52} />} />
         <Route path="catalog/:tagId" element={<TagProducts />} />
  <Route path="Mebel" element={<Mebel />} />
  <Route path="Charity" element={<Charity />} />
@@ -55,7 +55,6 @@ function App() {
         <Route path="tag/:id" element={<CategoryPage type="tag" />} />
         {/* blog search (sidebar of blog pages and posts) */}
         <Route path="blog-search" element={<BlogSearch />} />
-        {/* /dvuhkamernye-holodilniki stays on main's Refrigerators page; dynamic version: /category/52 */}
         {/* tabilga.kg URLs: /stiralnyye-mashiny/, /tehnika-kuhni/gazovyye-plity/, /<product-slug>/ ... (keep last) */}
         <Route path="*" element={<CategoryByPath />} />
       </Route>
