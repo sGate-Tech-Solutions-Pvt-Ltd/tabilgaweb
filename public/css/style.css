@@ -1384,6 +1384,11 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   display: block;
 }
 
+/* keep "сом" on the same line as its amount (95,000.00сом), as on tabilga.kg */
+.ProductDetail-related-price .woocommerce-Price-currencySymbol {
+  display: inline;
+}
+
 .ProductDetail-related-arrow {
   position: absolute;
   z-index: 2;
