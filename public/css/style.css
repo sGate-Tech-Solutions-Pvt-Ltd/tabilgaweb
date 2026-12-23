@@ -3727,6 +3727,24 @@ button.Refrigerators-page:hover,
   }
 }
 
+/*
+ * WordPress replaces emoji characters with <img class="emoji"> tags with no
+ * size attributes, relying on a core stylesheet (wp-emoji-release) to size
+ * them inline with text. Content pulled from the WP API carries these tags
+ * but not that stylesheet, so without this they'd render at native SVG size.
+ */
+img.emoji {
+  display: inline !important;
+  border: none !important;
+  box-shadow: none !important;
+  height: 1em !important;
+  width: 1em !important;
+  margin: 0 0.07em !important;
+  vertical-align: -0.1em !important;
+  background: none !important;
+  padding: 0 !important;
+}
+
 /* dostavka (delivery page) */
 .dostavka {
   margin: 10px 0 60px;
@@ -4295,6 +4313,28 @@ button.Refrigerators-page:hover,
   color: #2449ce;
 }
 
+.kontakty-captcha-text.is-error {
+  color: #d32f2f;
+}
+
+.kontakty-captcha-refresh {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  background: transparent;
+  color: #243546;
+  cursor: pointer;
+  transition: color 0.3s, border-color 0.3s;
+}
+
+.kontakty-captcha-refresh:hover {
+  color: #2449ce;
+  border-color: #2449ce;
+}
+
 .kontakty-submit {
   padding: 12px 20px 13px;
   border: 0;
@@ -4467,6 +4507,45 @@ button.Refrigerators-page:hover,
   margin: 0 4px;
 }
 
+/*
+ * A post's own content.rendered is plain h2/p/img/hr with no classes (unlike
+ * the page-builder widgets elsewhere on the site), so style those tags
+ * directly inside the wrapper instead of relying on class names like
+ * .LotereyaDetails-heading that only existed in the old hand-written markup.
+ */
+.LotereyaDetails-content {
+  display: grid;
+  gap: 20px;
+}
+
+.LotereyaDetails-content h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #f30000;
+}
+
+.LotereyaDetails-content p {
+  margin: 0;
+}
+
+.LotereyaDetails-content img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+}
+
+.LotereyaDetails-content strong {
+  color: #243546;
+}
+
+.LotereyaDetails-content hr {
+  margin: 10px 0;
+  border: 0;
+  border-top: 1px solid #ebeced;
+}
+
 .LotereyaDetails-heading {
   margin: 0;
   font-size: 24px;
@@ -4548,12 +4627,22 @@ button.Refrigerators-page:hover,
   color: #243546;
 }
 
+.LotereyaDetails .LotereyaDetails-nav-link.is-next {
+  padding: 0 35px 0 15px;
+  text-align: right;
+}
+
 .LotereyaDetails-nav-link i {
   position: absolute;
   top: 35px;
   left: 0;
   color: #a1a2a4;
   transition: color 0.3s ease;
+}
+
+.LotereyaDetails-nav-link.is-next i {
+  right: 0;
+  left: auto;
 }
 
 .LotereyaDetails-nav-text {
@@ -4854,9 +4943,11 @@ button.Refrigerators-page:hover,
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  color: #2449ce;
   font-size: 16px;
   font-weight: 500;
 }
+
 
 
 .sitname {

@@ -1,6 +1,118 @@
-import { Link } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
+import { decodeHtml, featuredImageUrl, getMediaById, getPagesByIds, getPostsByIds, getUserById, pageInternalPath, searchSite } from "../api/wp.js";
+import { decodeHtml as decodeHtmlWc, getProductsByIds, productLink, useApi } from "../api/woocommerce.js";
+
+const PER_PAGE = 10;
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+
+// Raw page/post HTML often has a newline or tab between every tag (Elementor's
+// indentation), which textContent keeps as literal whitespace; collapsed to
+// single spaces first so the character limit lands on actual words, not gaps.
+function truncate(text, max = 160) {
+  const trimmed = text.replace(/\s+/g, " ").trim();
+  return trimmed.length > max ? `${trimmed.slice(0, max).trimEnd()}...` : trimmed;
+}
+
+function productToItem(product) {
+  const image = product.images?.[0];
+  return {
+    kind: "product",
+    key: `product-${product.id}`,
+    to: productLink(product),
+    title: decodeHtmlWc(product.name),
+    excerpt: truncate(decodeHtml(product.description || product.short_description || "")),
+    imageUrl: image?.thumbnail || image?.src || "",
+  };
+}
+
+async function postToItem(post) {
+  const [media, author] = await Promise.all([getMediaById(post.featured_media), getUserById(post.author)]);
+  return {
+    kind: "post",
+    key: `post-${post.id}`,
+    to: `/${post.slug}`,
+    title: decodeHtml(post.title.rendered),
+    excerpt: truncate(decodeHtml(post.excerpt.rendered)),
+    imageUrl: featuredImageUrl(media),
+    authorName: author?.name || "",
+    authorSlug: author?.slug || "",
+    date: post.date,
+  };
+}
+
+function pageToItem(page) {
+  return {
+    kind: "page",
+    key: `page-${page.id}`,
+    to: pageInternalPath(page.slug),
+    title: decodeHtml(page.title.rendered),
+    excerpt: truncate(decodeHtml(page.content.rendered)),
+    imageUrl: "",
+  };
+}
+
+// One batch request per content type for the whole page of results, instead
+// of one request per result (which, chained with each post's own media/author
+// lookups, made paginating noticeably slow). Search results span three WP
+// content types: blog posts, WooCommerce products, and static pages
+// (Доставка, Оплата, the home page, ...).
+async function resolveResults(results, signal) {
+  const productIds = results.filter((r) => r.subtype === "product").map((r) => r.id);
+  const pageIds = results.filter((r) => r.subtype === "page").map((r) => r.id);
+  const postIds = results.filter((r) => r.subtype !== "product" && r.subtype !== "page").map((r) => r.id);
+
+  const [products, pages, posts] = await Promise.all([
+    getProductsByIds(productIds, signal).catch(() => []),
+    getPagesByIds(pageIds, signal).catch(() => []),
+    getPostsByIds(postIds, signal).catch(() => []),
+  ]);
+  const productById = new Map(products.map((p) => [p.id, p]));
+  const pageById = new Map(pages.map((p) => [p.id, p]));
+  const postById = new Map(posts.map((p) => [p.id, p]));
+
+  const items = await Promise.all(
+    results.map((r) => {
+      if (r.subtype === "product") {
+        const product = productById.get(r.id);
+        return product ? productToItem(product) : null;
+      }
+      if (r.subtype === "page") {
+        const page = pageById.get(r.id);
+        return page ? pageToItem(page) : null;
+      }
+      const post = postById.get(r.id);
+      return post ? postToItem(post) : null;
+    }),
+  );
+  return items.filter(Boolean);
+}
 
 function SearchPage() {
+  const [searchParams] = useSearchParams();
+  const { page: pageParam } = useParams();
+  const query = searchParams.get("s") || "";
+  const page = Math.max(1, Number(pageParam) || 1);
+
+  // Matches WP's own paginated URL shape: /page/N/?s=... (page 1 is just /?s=...).
+  const pageUrl = (p) => (p > 1 ? `/page/${p}?s=${encodeURIComponent(query)}` : `/?s=${encodeURIComponent(query)}`);
+  const handlePageLinkClick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+
+  const { data, loading, error } = useApi(
+    async (signal) => {
+      if (!query) return { items: [], totalPages: 1 };
+      const { results, totalPages } = await searchSite({ query, page, perPage: PER_PAGE, signal });
+      const items = await resolveResults(results, signal);
+      return { items, totalPages };
+    },
+    `search:${query}:${page}`,
+  );
+
   return (
     <>
       <section className="pagecrumbsMain">
@@ -12,7 +124,11 @@ function SearchPage() {
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
               <li>
-                <Link to="/SearchPage" aria-current="page">Результаты поиска для: Холодильники</Link>
+                <span>Поиск</span>
+                <span className="ProductDetail-pagecrumbs-separator">»</span>
+              </li>
+              <li>
+                <span aria-current="page">{query}</span>
               </li>
             </ol>
           </nav>
@@ -23,244 +139,77 @@ function SearchPage() {
         <div className="container">
           <header className="searcgPage-header">
             <h1 className="Pagetitle">
-              Результаты поиска для: <span>Холодильники</span>
+              Результаты поиска для: <span>{query}</span>
             </h1>
           </header>
 
-          <div className="searcgPage-list grid grid-cols-1 gap-5">
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-                <Link to="/LotereyaDetails" aria-hidden="true" tabIndex={-1}>
-                  <img className="searcgPage-image" src="https://www.tabilga.kg/wp-content/uploads/2026/10/ly-invite-2.png" alt="" width="400" height="711" loading="lazy" />
-                </Link>
-              </div>
+          <div className="searcgPage-list grid grid-cols-1 gap-5" style={loading && data ? { opacity: 0.5 } : undefined}>
+            {!query && <p>Введите запрос для поиска.</p>}
+            {loading && !data && <p>Загрузка...</p>}
+            {error && <p>Не удалось выполнить поиск.</p>}
+            {data && query && data.items.length === 0 && <p>По запросу «{query}» ничего не найдено.</p>}
 
-              <div className="searcgPage-body">
-                <header>
-                  <div className="searcgPage-meta">
-                    <Link to="#">Store Manager2</Link>
-                    <span className="searcgPage-meta-sep">|</span>
-                    <time dateTime="2026-09-26T12:00:00+00:00">26/09/2026</time>
+            {data &&
+              data.items.map((item) => (
+                <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5" key={item.key}>
+                  <div className="searcgPage-media">
+                    {item.imageUrl && (
+                      <Link to={item.to} aria-hidden="true" tabIndex={-1}>
+                        <img className="searcgPage-image" src={item.imageUrl} alt="" width="400" height="400" loading="lazy" />
+                      </Link>
+                    )}
                   </div>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/LotereyaDetails">🔥 ОШОЛ КҮН КЕЛДИ! БҮГҮН, 28-СЕНТЯБРДА, СААТ 19:00дө СИЗДЕРДИ КҮТӨБҮЗ!</Link>
-                  </h4>
-                </header>
 
-                <p className="searcgPage-excerpt">Кыялданууну токтотуңуз — бүгүн кимдир бирөө үйүнө жаңы, мыкты Changan X5 Plus кроссоверин минип кетет! Хватит мечтать — сегодня кто-то уедет домой на новеньком дерзком...</p>
+                  <div className="searcgPage-body">
+                    <header>
+                      {item.kind === "post" && (
+                        <div className="searcgPage-meta">
+                          {item.authorSlug ? (
+                            <Link to={`/author/${item.authorSlug}`}>{item.authorName}</Link>
+                          ) : (
+                            item.authorName
+                          )}
+                          <span className="searcgPage-meta-sep">|</span>
+                          <time dateTime={item.date}>{formatDate(item.date)}</time>
+                        </div>
+                      )}
+                      <h4 className="searcgPage-item-title">
+                        <Link to={item.to}>{item.title}</Link>
+                      </h4>
+                    </header>
 
-                <footer>
-                  <Link to="/LotereyaDetails" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
+                    <p className="searcgPage-excerpt">{item.excerpt}</p>
 
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-                <Link to="/LotereyaDetails" aria-hidden="true" tabIndex={-1}>
-                  <img className="searcgPage-image" src="https://www.tabilga.kg/wp-content/uploads/2025/11/Лотерея-15-11-RU.jpg" alt="Лотерея-15-11 RU" width="400" height="400" loading="lazy" />
-                </Link>
-              </div>
-
-              <div className="searcgPage-body">
-                <header>
-                  <div className="searcgPage-meta">
-                    <Link to="#">Store Manager2</Link>
-                    <span className="searcgPage-meta-sep">|</span>
-                    <time dateTime="2025-11-15T08:44:04+00:00">15/11/2025</time>
+                    <footer>
+                      <Link to={item.to} className="searcgPage-more">Ещё</Link>
+                    </footer>
                   </div>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/LotereyaDetails">🚗 БИЗДИН ЛОТЕРЕЯГА КАТЫШЫП, Changan X5 Plus УНААСЫН УТУП АЛЫҢЫЗ! 🎉 ❗ Бул жерди басыңыз ❗</Link>
-                  </h4>
-                </header>
-
-                <p className="searcgPage-excerpt">📢 Урматтуу кыргызстандыктар! «Табылга» Соода Комплекси КЫШТЫН БАШКЫ ЛОТЕРЕЯСЫН баштайт! Жаңы унаага ээ болуу мүмкүнчүлүгүңүз бүгүнөн тарта башталат! 🔥...</p>
-
-                <footer>
-                  <Link to="/LotereyaDetails" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
-
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-              </div>
-
-              <div className="searcgPage-body">
-                <header>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/">Табылга Copy</Link>
-                  </h4>
-                </header>
-
-                <p className="searcgPage-excerpt">Холодильники Мебель Стиральные Машины Газовые Плиты Телевизоры Пылесосы Микроволновые печи Мини духовки Мультиварки Водонагреватели Обогреватели Холодильники...</p>
-
-                <footer>
-                  <Link to="/" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
-
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-                <Link to="/product-details" aria-hidden="true" tabIndex={-1}>
-                  <img className="searcgPage-image" src="https://www.tabilga.kg/wp-content/uploads/2023/04/Автомобильный-холодильник-Starwind-24-литра-1.jpg" alt="Автомобильный холодильник Starwind 24 литра" width="400" height="400" loading="lazy" />
-                </Link>
-              </div>
-
-              <div className="searcgPage-body">
-                <header>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/product-details">Автомобильный холодильник Starwind 24 литра</Link>
-                  </h4>
-                </header>
-
-                <p className="searcgPage-excerpt">🛑 Уважаемые клиенты! Данный товар более не поставляется, но мы предлагаем вам посмотреть другие однокамерные холодильники в торговом комплексе...</p>
-
-                <footer>
-                  <Link to="/product-details" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
-
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-                <Link to="/product-details" aria-hidden="true" tabIndex={-1}>
-                  <img className="searcgPage-image" src="https://www.tabilga.kg/wp-content/uploads/2022/08/Холодильник-двухкамерный-KEG-на-135-литров-1.jpg" alt="Холодильник двухкамерный KEG на 135 литров" width="400" height="400" loading="lazy" />
-                </Link>
-              </div>
-
-              <div className="searcgPage-body">
-                <header>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/product-details">Холодильник двухкамерный KEG на 135 литров</Link>
-                  </h4>
-                </header>
-
-                <p className="searcgPage-excerpt">🛑 Уважаемые клиенты! Данного холодильника нет в продаже, но мы предлагаем вам другие двухкамерные холодильники в торговом комплексе «Табылга»!...</p>
-
-                <footer>
-                  <Link to="/product-details" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
-
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-                <Link to="/product-details" aria-hidden="true" tabIndex={-1}>
-                  <img className="searcgPage-image" src="https://www.tabilga.kg/wp-content/uploads/2022/08/Витринный-холодильник-KLEO-на-478-литров-1.jpg" alt="Витринный холодильник KLEO на 478 литров" width="400" height="400" loading="lazy" />
-                </Link>
-              </div>
-
-              <div className="searcgPage-body">
-                <header>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/product-details">Витринный холодильник KLEO на 478 литров</Link>
-                  </h4>
-                </header>
-
-                <p className="searcgPage-excerpt">🛑 Уважаемые клиенты! Данного холодильника нет в продаже, но мы предлагаем вам другие двухкамерные холодильники в торговом комплексе «Табылга»!...</p>
-
-                <footer>
-                  <Link to="/product-details" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
-
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-                <Link to="/product-details" aria-hidden="true" tabIndex={-1}>
-                  <img className="searcgPage-image" src="https://www.tabilga.kg/wp-content/uploads/2022/08/Холодильник-двухкамерный-Snowcap-315-литров-1-1.jpg" alt="Холодильник двухкамерный Snowcap 315 литров" width="400" height="400" loading="lazy" />
-                </Link>
-              </div>
-
-              <div className="searcgPage-body">
-                <header>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/product-details">Холодильник двухкамерный Snowcap 315 литров</Link>
-                  </h4>
-                </header>
-
-                <p className="searcgPage-excerpt">🛑 Уважаемые клиенты! Данного холодильника нет в продаже, но мы предлагаем вам другие двухкамерные холодильники в торговом комплексе «Табылга»!...</p>
-
-                <footer>
-                  <Link to="/product-details" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
-
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-                <Link to="/product-details" aria-hidden="true" tabIndex={-1}>
-                  <img className="searcgPage-image" src="https://www.tabilga.kg/wp-content/uploads/2022/08/Холодильник-двухкамерный-Snowcap-315-литров-1.jpg" alt="Холодильник двухкамерный Snowcap 315 литров" width="400" height="400" loading="lazy" />
-                </Link>
-              </div>
-
-              <div className="searcgPage-body">
-                <header>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/product-details">Холодильник двухкамерный Snowcap 315 литров</Link>
-                  </h4>
-                </header>
-
-                <p className="searcgPage-excerpt">🛑 Уважаемые клиенты! Данного холодильника нет в продаже, но мы предлагаем вам другие двухкамерные холодильники в торговом комплексе «Табылга»!...</p>
-
-                <footer>
-                  <Link to="/product-details" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
-
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-                <Link to="/product-details" aria-hidden="true" tabIndex={-1}>
-                  <img className="searcgPage-image" src="https://www.tabilga.kg/wp-content/uploads/2022/07/Холодильник-двухкамерный-Beko-223-литра-1.jpg" alt="Холодильник двухкамерный Beko 223 литра" width="400" height="400" loading="lazy" />
-                </Link>
-              </div>
-
-              <div className="searcgPage-body">
-                <header>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/product-details">Холодильник двухкамерный Beko 223 литра</Link>
-                  </h4>
-                </header>
-
-                <p className="searcgPage-excerpt">🛑 Уважаемые клиенты! Данного холодильника нет в продаже, но мы предлагаем вам другие двухкамерные холодильники в торговом комплексе «Табылга»!...</p>
-
-                <footer>
-                  <Link to="/product-details" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
-
-            <article className="searcgPage-item grid grid-cols-1 md:grid-cols-[33.333%_66.666%] gap-y-5">
-              <div className="searcgPage-media">
-                <Link to="/product-details" aria-hidden="true" tabIndex={-1}>
-                  <img className="searcgPage-image" src="https://www.tabilga.kg/wp-content/uploads/2022/07/Холодильник-двухкамерный-Avest-340-литров-1.jpg" alt="Холодильник двухкамерный Avest 340 литров" width="400" height="400" loading="lazy" />
-                </Link>
-              </div>
-
-              <div className="searcgPage-body">
-                <header>
-                  <h4 className="searcgPage-item-title">
-                    <Link to="/product-details">Холодильник двухкамерный Avest 340 литров</Link>
-                  </h4>
-                </header>
-
-                <p className="searcgPage-excerpt">🛑 Уважаемые клиенты! Данного холодильника нет в продаже, но мы предлагаем вам другие двухкамерные холодильники в торговом комплексе «Табылга»!...</p>
-
-                <footer>
-                  <Link to="/product-details" className="searcgPage-more">Ещё</Link>
-                </footer>
-              </div>
-            </article>
+                </article>
+              ))}
           </div>
 
-          <nav className="searcgPage-pagination" aria-label="Записи">
-            <Link to="#" className="searcgPage-pagination-link">
-              <i className="fas fa-angle-left" aria-hidden="true"></i> Прошлые публикации
-            </Link>
-          </nav>
+          {data && data.totalPages > 1 && (
+            <nav className="searcgPage-pagination grid grid-cols-1 sm:grid-cols-2 gap-[10px]" aria-label="Записи">
+              {page < data.totalPages && (
+                <Link to={pageUrl(page + 1)} className="searcgPage-pagination-link" onClick={handlePageLinkClick}>
+                  <i className="fas fa-angle-left" aria-hidden="true"></i> Прошлые публикации
+                </Link>
+              )}
+              {page > 1 && (
+                <Link
+                  to={pageUrl(page - 1)}
+                  className={
+                    page < data.totalPages
+                      ? "searcgPage-pagination-link justify-self-end"
+                      : "searcgPage-pagination-link justify-self-end sm:col-span-2"
+                  }
+                  onClick={handlePageLinkClick}
+                >
+                  Новые публикации <i className="fas fa-angle-right" aria-hidden="true"></i>
+                </Link>
+              )}
+            </nav>
+          )}
         </div>
       </section>
     </>

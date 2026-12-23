@@ -44,6 +44,10 @@ export const getProductsByTag = (tagId, params = {}, signal) =>
  */
 export const getProduct = (id, signal) => request(`/products/${id}`, {}, signal);
 
+// Batched: one request for a whole page of search results instead of one per product.
+export const getProductsByIds = (ids, signal) =>
+  ids && ids.length ? request("/products", { include: ids }, signal) : Promise.resolve([]);
+
 // Same product by slug: /products?slug=... returns an array
 export async function getProductBySlug(slug, signal) {
   const [product] = await request("/products", { slug }, signal);

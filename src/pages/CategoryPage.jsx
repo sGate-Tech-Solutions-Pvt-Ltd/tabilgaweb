@@ -553,8 +553,8 @@ function CategoryView({ categoryId, tagId }) {
 }
 
 /*
- * /category/:id → /products?category=ID
- * /tag/:id      → /products?tag=ID   (type="tag")
+ * /category/:id    → /products?category=ID
+ * /product-tag/:id → /products?tag=ID   (type="tag")
  * Or pass `id` directly, e.g. <CategoryPage id={52} />.
  * Keyed by id so all filter/page state resets when switching.
  */
