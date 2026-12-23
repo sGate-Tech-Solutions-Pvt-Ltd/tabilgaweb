@@ -44,9 +44,11 @@ export const getProductsByTag = (tagId, params = {}, signal) =>
  */
 export const getProduct = (id, signal) => request(`/products/${id}`, {}, signal);
 
-// Same product by slug (the last part of its tabilga.kg URL).
-// The Store API ignores ?slug= (it returns the newest products), so look the
-// id up in the WordPress REST API first: /wp/v2/product?slug=... → [{ id }]
+// Batched: one request for a whole page of search results instead of one per product.
+export const getProductsByIds = (ids, signal) =>
+  ids && ids.length ? request("/products", { include: ids }, signal) : Promise.resolve([]);
+
+// Same product by slug: /products?slug=... returns an array
 export async function getProductBySlug(slug, signal) {
   const url = new URL("https://www.tabilga.kg/wp-json/wp/v2/product");
   url.searchParams.set("slug", slug);
