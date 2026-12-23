@@ -1,4 +1,4 @@
-import { Route, Routes, useSearchParams } from 'react-router'
+import { Route, Routes, useParams, useSearchParams } from 'react-router'
 import MainLayout from './layouts/MainLayout.jsx'
 import Home from './pages/Home.jsx'
 import TagProducts from './pages/TagProducts.jsx'
@@ -6,7 +6,6 @@ import ProductDetails from "./cart/ProductDetails.jsx";
 import Checkout from "./cart/Checkout.jsx";
 import Login from "./account/Login.jsx";
 import ForgotPassword from "./account/ForgotPassword.jsx";
-import Mebel from "./components/Mebel.jsx";
 import Charity from "./components/Charity.jsx";
 import AboutCompany from "./components/AboutCompany.jsx";
 import Dostavka from "./components/Dostavka.jsx";
@@ -23,6 +22,9 @@ import SearchPage from "./components/SearchPage.jsx";
 
 import CategoryPage, { CategoryByPath } from "./pages/CategoryPage.jsx";
 import { BlogSearch } from "./pages/BlogPage.jsx";
+import { useApi } from "./api/woocommerce.js";
+import { getPostBySlug } from "./api/wp.js";
+import { productExists } from "./api/wordpress.js";
 
 import './App.css'
 
@@ -30,6 +32,20 @@ import './App.css'
 function HomeOrSearch() {
   const [searchParams] = useSearchParams();
   return searchParams.has("s") ? <SearchPage /> : <Home />;
+}
+
+// /:slug is shared by blog posts (lotereya, charity) and products/categories
+// (/kuhonnyj-garnitur-gabrijella-new/, /stiralnyye-mashiny/), same as tabilga.kg.
+// Product → product page; blog post → PostDetails; anything else → category.
+function PostOrCategory() {
+  const { slug } = useParams();
+  const { data: kind } = useApi(async (signal) => {
+    if (await productExists(slug, signal)) return "product";
+    return getPostBySlug(slug).then(() => "post", () => "other");
+  }, `slug-kind:${slug}`);
+
+  if (!kind) return <p>Загрузка...</p>;
+  return kind === "post" ? <PostDetails /> : <CategoryByPath />;
 }
 
 function App() {
@@ -45,7 +61,8 @@ function App() {
         {/* old URL kept working: 52 = fridges category (dynamic page, brand logos link to brand pages) */}
         <Route path="dvuhkamernye-holodilniki" element={<CategoryPage id={52} />} />
         <Route path="catalog/:tagId" element={<TagProducts />} />
- <Route path="Mebel" element={<Mebel />} />
+ {/* /mebel/ = dynamic furniture category (as on prajjal_ui): product titles open their product page */}
+ <Route path="Mebel" element={<CategoryByPath />} />
  <Route path="Charity" element={<Charity />} />
   <Route path="AboutCompany" element={<AboutCompany />} />
  
@@ -62,8 +79,11 @@ function App() {
 
         <Route path="category/:id" element={<CategoryPage />} />
         <Route path="product-tag/:id" element={<CategoryPage type="tag" />} />
-        {/* /dvuhkamernye-holodilniki stays on main's Refrigerators page; dynamic version: /category/52 */}
-        <Route path=":slug" element={<PostDetails />} />
+        {/* blog search (sidebar of blog pages and posts) - from prajjal_ui */}
+        <Route path="blog-search" element={<BlogSearch />} />
+        <Route path=":slug" element={<PostOrCategory />} />
+        {/* tabilga.kg category/brand URLs: /tehnika-kuhni/.../indesit-.../ (keep last) - from prajjal_ui */}
+        <Route path="*" element={<CategoryByPath />} />
       </Route>
     </Routes>
   )
