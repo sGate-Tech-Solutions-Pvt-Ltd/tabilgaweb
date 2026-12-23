@@ -1196,6 +1196,17 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   border-color: #2449ce;
 }
 
+.ProductDetail-form-message {
+  width: 61%;
+  margin: 12px 0 0 20px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.ProductDetail-form-message.is-error {
+  color: #ea192a;
+}
+
 .ProductDetail-button {
   display: block;
   width: 67%;
@@ -2386,6 +2397,49 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   letter-spacing: 0.15px;
   color: #3f4e5d;
   transition: 0.3s;
+}
+
+/* sub-category tiles with icons (e.g. /mebel/ → Диваны, Спальные гарнитуры, ...) */
+.Refrigerators-subcat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px 10px;
+  margin: 15px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .Refrigerators-subcat-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.Refrigerators-subcat-grid a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  color: #000;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.Refrigerators-subcat-grid img {
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+  transition: opacity 0.3s;
+}
+
+.Refrigerators-subcat-grid a:hover img {
+  opacity: 0.8;
+}
+
+.Refrigerators-subcat-grid strong {
+  font-weight: 700;
 }
 
 /* sub-category links on a parent category page (e.g. Електроника → shops) */

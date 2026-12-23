@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import ProductGallery from "./ProductGallery.jsx";
 import DiscountProducts from "./DiscountProducts.jsx";
+import { useCart } from "./CartContext.jsx";
 import {
   categoryLink,
   categoryTrail,
@@ -51,7 +52,8 @@ function Stars({ rating = 0 }) {
 
 // Main's buy bar (inline under the price + fixed bottom bar), filled with API data.
 // showNamePrice={false}: inline bar (title and price are already shown above it)
-function ProductDetailStickyBar({ name, price, rating, className = "", hidden = false, barRef, showNamePrice = true }) {
+// onBuy: runs when КУПИТЬ is clicked (adds the product to the cart), then /checkout opens as before
+function ProductDetailStickyBar({ name, price, rating, className = "", hidden = false, barRef, showNamePrice = true, onBuy }) {
   return (
     <div ref={barRef} className={`ProductDetailsticky ${className}`.trim()} aria-hidden={hidden || undefined}>
       {showNamePrice && (
@@ -68,7 +70,7 @@ function ProductDetailStickyBar({ name, price, rating, className = "", hidden = 
         <Stars rating={rating} />
       </div>
       <div className="ProductDetail-sticky-col">
-        <Link to="/checkout" className="ProductDetail-sticky-button" tabIndex={hidden ? -1 : undefined}>
+        <Link to="/checkout" className="ProductDetail-sticky-button" tabIndex={hidden ? -1 : undefined} onClick={onBuy}>
           <i className="fas fa-shopping-cart" aria-hidden="true"></i>
           КУПИТЬ
         </Link>
@@ -77,9 +79,127 @@ function ProductDetailStickyBar({ name, price, rating, className = "", hidden = 
   );
 }
 
+/*
+ * Image captcha, as on tabilga.kg: one of the icons is picked at random and
+ * the visitor must select it. A new icon is picked after every wrong answer.
+ */
+const CAPTCHA_ICONS = [
+  {
+    value: "heart",
+    label: "Сердце",
+    name: "сердце",
+    viewBox: "0 0 576 512",
+    path: "M415 24c-53 0-103 42-127 65-24-23-74-65-127-65C70 24 16 77 16 166c0 72 67 133 69 135l187 181c9 8 23 8 32 0l187-180c2-3 69-64 69-136 0-89-54-142-145-142z",
+  },
+  {
+    value: "flag",
+    label: "Флаг",
+    name: "флаг",
+    viewBox: "0 0 512 512",
+    path: "M350 99c-54 0-98-35-166-35-25 0-47 4-68 12a56 56 0 004-24C118 24 95 1 66 0a56 56 0 00-34 102v386c0 13 11 24 24 24h16c13 0 24-11 24-24v-94c28-12 64-23 114-23 54 0 98 35 166 35 48 0 86-16 122-41 9-6 14-15 14-26V96c0-23-24-39-45-29-35 16-77 32-117 32z",
+  },
+  {
+    value: "key",
+    label: "Ключ",
+    name: "ключ",
+    viewBox: "0 0 512 512",
+    path: "M512 176a176 176 0 01-209 173l-24 27a24 24 0 01-18 8h-37v40c0 13-11 24-24 24h-40v40c0 13-11 24-24 24H24c-13 0-24-11-24-24v-78c0-6 3-13 7-17l162-162a176 176 0 11343-55zm-176-48a48 48 0 1096 0 48 48 0 00-96 0z",
+  },
+];
+
+const randomIcon = (exclude) => {
+  const pool = CAPTCHA_ICONS.filter((icon) => icon.value !== exclude);
+  return pool[Math.floor(Math.random() * pool.length)].value;
+};
+
+// "Перезвоните мне" form: phone + image captcha.
+function CallbackForm({ productName }) {
+  const [phone, setPhone] = useState("");
+  const [captcha, setCaptcha] = useState("");
+  const [target, setTarget] = useState(() => randomIcon());
+  const [error, setError] = useState("");
+
+  const targetIcon = CAPTCHA_ICONS.find((icon) => icon.value === target);
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+
+    if (!/^[0-9+()\-\s]{9,}$/.test(phone.trim())) {
+      setError("Пожалуйста, укажите правильный номер телефона.");
+      return;
+    }
+    if (!captcha) {
+      setError("Пожалуйста, подтвердите, что вы человек.");
+      return;
+    }
+    if (captcha !== target) {
+      setError("Неверный выбор. Пожалуйста, попробуйте ещё раз.");
+      setCaptcha("");
+      setTarget(randomIcon(target));
+      return;
+    }
+
+    // Phone and captcha are valid. Nothing is sent anywhere (check only).
+    setError("");
+  };
+
+  return (
+    <form className="ProductDetail-form" onSubmit={handleSubmit} noValidate>
+      <label className="ProductDetail-label" htmlFor="ProductDetail-phone">
+        Phone
+      </label>
+      <input
+        id="ProductDetail-phone"
+        className="ProductDetail-input"
+        type="tel"
+        name="phone"
+        placeholder="0505888880"
+        required
+        value={phone}
+        onChange={(event) => setPhone(event.target.value)}
+      />
+      <input type="hidden" name="product" value={productName} />
+
+      <fieldset className="ProductDetail-captcha">
+        <legend>
+          Пожалуйста, подтвердите, что вы человек, выбрав <span>{targetIcon.name}</span>.
+        </legend>
+        {CAPTCHA_ICONS.map((icon) => (
+          <label key={icon.value} className={captcha === icon.value ? "is-checked" : ""}>
+            <input
+              type="radio"
+              name="captcha"
+              value={icon.value}
+              aria-label={icon.label}
+              checked={captcha === icon.value}
+              onChange={() => {
+                setCaptcha(icon.value);
+                setError("");
+              }}
+            />
+            <svg width="50" height="50" viewBox={icon.viewBox} aria-hidden="true">
+              <path fill="currentColor" d={icon.path} />
+            </svg>
+          </label>
+        ))}
+      </fieldset>
+
+      {error && (
+        <p className="ProductDetail-form-message is-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <button type="submit" className="ProductDetail-button">
+        Перезвоните мне
+      </button>
+    </form>
+  );
+}
+
 // slug prop: from a tabilga.kg-style URL, e.g. /kuhonnyj-garnitur-gabrijella-new/
 function ProductDetails({ slug: slugFromPath }) {
-  const [captcha, setCaptcha] = useState("");
+  const { addItem } = useCart();
   const inlineBarRef = useRef(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [searchParams] = useSearchParams();
@@ -181,70 +301,10 @@ function ProductDetails({ slug: slugFromPath }) {
                     name={name}
                     price={price}
                     rating={product.average_rating}
+                    onBuy={() => addItem(product)}
                   />
 
-                  <form
-                    className="ProductDetail-form"
-                    onSubmit={(event) => event.preventDefault()}
-                  >
-                    <label className="ProductDetail-label" htmlFor="ProductDetail-phone">
-                      Phone
-                    </label>
-                    <input
-                      id="ProductDetail-phone"
-                      className="ProductDetail-input"
-                      type="tel"
-                      name="phone"
-                      placeholder="0505888880"
-                      required
-                    />
-  
-                    <fieldset className="ProductDetail-captcha">
-                      <legend>
-                        Пожалуйста, подтвердите, что вы человек, выбрав <span>флаг</span>.
-                      </legend>
-                      <label className={captcha === "heart" ? "is-checked" : ""}>
-                        <input
-                          type="radio"
-                          name="captcha"
-                          value="heart"
-                          aria-label="Сердце"
-                          onChange={() => setCaptcha("heart")}
-                        />
-                        <svg width="50" height="50" viewBox="0 0 576 512" aria-hidden="true">
-                          <path fill="currentColor" d="M415 24c-53 0-103 42-127 65-24-23-74-65-127-65C70 24 16 77 16 166c0 72 67 133 69 135l187 181c9 8 23 8 32 0l187-180c2-3 69-64 69-136 0-89-54-142-145-142z" />
-                        </svg>
-                      </label>
-                      <label className={captcha === "flag" ? "is-checked" : ""}>
-                        <input
-                          type="radio"
-                          name="captcha"
-                          value="flag"
-                          aria-label="Флаг"
-                          onChange={() => setCaptcha("flag")}
-                        />
-                        <svg width="50" height="50" viewBox="0 0 512 512" aria-hidden="true">
-                          <path fill="currentColor" d="M350 99c-54 0-98-35-166-35-25 0-47 4-68 12a56 56 0 004-24C118 24 95 1 66 0a56 56 0 00-34 102v386c0 13 11 24 24 24h16c13 0 24-11 24-24v-94c28-12 64-23 114-23 54 0 98 35 166 35 48 0 86-16 122-41 9-6 14-15 14-26V96c0-23-24-39-45-29-35 16-77 32-117 32z" />
-                        </svg>
-                      </label>
-                      <label className={captcha === "key" ? "is-checked" : ""}>
-                        <input
-                          type="radio"
-                          name="captcha"
-                          value="key"
-                          aria-label="Ключ"
-                          onChange={() => setCaptcha("key")}
-                        />
-                        <svg width="50" height="50" viewBox="0 0 512 512" aria-hidden="true">
-                          <path fill="currentColor" d="M512 176a176 176 0 01-209 173l-24 27a24 24 0 01-18 8h-37v40c0 13-11 24-24 24h-40v40c0 13-11 24-24 24H24c-13 0-24-11-24-24v-78c0-6 3-13 7-17l162-162a176 176 0 11343-55zm-176-48a48 48 0 1096 0 48 48 0 00-96 0z" />
-                        </svg>
-                      </label>
-                    </fieldset>
-  
-                    <button type="submit" className="ProductDetail-button">
-                      Перезвоните мне
-                    </button>
-                  </form>
+                  <CallbackForm key={product.id} productName={name} />
 
                   {product.categories.length > 0 && (
                     <div className="ProductDetail-meta">
@@ -326,6 +386,7 @@ function ProductDetails({ slug: slugFromPath }) {
         rating={product.average_rating}
         className={`is-fixed${showStickyBar ? " is-visible" : ""}`}
         hidden={!showStickyBar}
+        onBuy={() => addItem(product)}
       />
     </>
   );
