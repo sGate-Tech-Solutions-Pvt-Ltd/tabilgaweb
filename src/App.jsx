@@ -6,7 +6,6 @@ import ProductDetails from "./cart/ProductDetails.jsx";
 import Checkout from "./cart/Checkout.jsx";
 import Login from "./account/Login.jsx";
 import ForgotPassword from "./account/ForgotPassword.jsx";
-import Mebel from "./components/Mebel.jsx";
 import Charity from "./components/Charity.jsx";
 import CharityDetails from "./components/CharityDetails.jsx";
 import AboutCompany from "./components/AboutCompany.jsx";
@@ -36,7 +35,8 @@ function App() {
         {/* old URL kept working: 52 = fridges category (dynamic page, brand logos link to brand pages) */}
         <Route path="dvuhkamernye-holodilniki" element={<CategoryPage id={52} />} />
         <Route path="catalog/:tagId" element={<TagProducts />} />
- <Route path="Mebel" element={<Mebel />} />
+ {/* /mebel/ = dynamic furniture category, as on prajjal_ui and tabilga.kg (Mebel.jsx kept, not routed) */}
+ <Route path="Mebel" element={<CategoryByPath />} />
  <Route path="Charity" element={<Charity />} />
   <Route path="CharityDetails" element={<CharityDetails />} />
   <Route path="AboutCompany" element={<AboutCompany />} />
