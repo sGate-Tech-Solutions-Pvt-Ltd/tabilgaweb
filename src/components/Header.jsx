@@ -22,9 +22,6 @@ const CATALOG_MENU = [
   { match: "вытяжк", label: "Вытяжки", icon: "/images/catalog/hood.jpg" },
   { path: "/air-konditsionery/", label: "Кондиционеры" },
   { path: "/obogrevateli/", label: "Обогреватели", icon: "/images/catalog/heater.png" },
-  // parents: open a page listing their sub-categories (shops), then products
-  { id: 457, label: "Магазины электроники" },
-  { id: 309, label: "Магазины мебели" },
 ];
 
 const menuLinkClass = ({ isActive }) =>
