@@ -44,9 +44,11 @@ export const getProductsByTag = (tagId, params = {}, signal) =>
  */
 export const getProduct = (id, signal) => request(`/products/${id}`, {}, signal);
 
-// Same product by slug (the last part of its tabilga.kg URL).
-// The Store API ignores ?slug= (it returns the newest products), so look the
-// id up in the WordPress REST API first: /wp/v2/product?slug=... → [{ id }]
+// Batched: one request for a whole page of search results instead of one per product.
+export const getProductsByIds = (ids, signal) =>
+  ids && ids.length ? request("/products", { include: ids }, signal) : Promise.resolve([]);
+
+// Same product by slug: /products?slug=... returns an array
 export async function getProductBySlug(slug, signal) {
   const url = new URL("https://www.tabilga.kg/wp-json/wp/v2/product");
   url.searchParams.set("slug", slug);
@@ -212,7 +214,8 @@ export function findCategoryByPath(categories, path) {
 }
 
 // Product list for a tag: /products?tag=ID (same page component as categories)
-export const tagPageLink = (tag) => `/tag/${tag.id}`;
+// (/tag/:slug is now the blog tag page, so product tags use /product-tag/:id)
+export const tagPageLink = (tag) => `/product-tag/${tag.id}`;
 
 // Store API prices are integers in minor units (currency_minor_unit, 2 → сом × 100).
 export const fromMinor = (value, minorUnit = 2) => Number(value) / 10 ** minorUnit;
