@@ -4950,3 +4950,27 @@ img.emoji {
 	padding: 0 0 0 20px;
 	display: inline-block;
 }
+
+.loaderpage {
+  min-height: 280px; /* fills the 350px home sections below the title */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.loaderbox figure {
+  background: #e31e24;
+  border-radius: 50%;
+  height: 58px;
+  width: 58px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+.loaderbox figure img {
+  max-width: 52px;
+}
+.loaderbox p {
+	font-size: 15px;
+	margin: 0px 0 0;
+}

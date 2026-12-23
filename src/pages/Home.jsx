@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import Loader from "../components/Loader.jsx";
 import {
   decodeHtml,
   getProducts,
@@ -13,7 +14,7 @@ import {
 import { getLiveHomeIds, getProductsByIds } from "../api/liveHome.js";
 
 function SectionStatus({ loading, error, empty }) {
-  if (loading) return <p className="homeStatus">Загрузка...</p>;
+  if (loading) return <Loader />;
   if (error) return <p className="homeStatus">Не удалось загрузить товары.</p>;
   if (empty) return <p className="homeStatus">Товары не найдены.</p>;
   return null;
@@ -116,7 +117,7 @@ function NewProductsSection({ title, dateCount = 8, extraCount = 10 }) {
   );
 
   return (
-    <section className="hProductMain">
+    <section className="hProductMain min-h-[350px]">
       <div className="container">
         <div className="tittleCommon">
           <h2>{title}</h2>
@@ -197,7 +198,7 @@ function BestSellersSection() {
   const columns = data ? [data.slice(0, 2), data.slice(2, 4), data.slice(4, 6)] : [];
 
   return (
-    <section className="hsmallMain">
+    <section className="hsmallMain min-h-[350px]">
       <div className="container">
         <div className="tittleCommon">
           <h2>Самые продаваемые товары 2025 – Бишкек</h2>

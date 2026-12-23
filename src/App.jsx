@@ -19,6 +19,7 @@ import AuthorPage from "./components/AuthorPage.jsx";
 import MonthArchive from "./components/MonthArchive.jsx";
 import TagPosts from "./components/TagPosts.jsx";
 import SearchPage from "./components/SearchPage.jsx";
+import Loader from "./components/Loader.jsx";
 
 import CategoryPage, { CategoryByPath } from "./pages/CategoryPage.jsx";
 import { BlogSearch } from "./pages/BlogPage.jsx";
@@ -92,6 +93,7 @@ function App() {
         {/* tabilga.kg category/brand URLs: /tehnika-kuhni/.../indesit-.../ (keep last) */}
         <Route path="*" element={<CategoryByPath />} />
       </Route>
+      <Route path="Loader" element={<Loader />} />
     </Routes>
   )
 }
