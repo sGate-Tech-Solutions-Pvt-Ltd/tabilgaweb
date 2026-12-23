@@ -1411,9 +1411,9 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   background: #222930;
 }
 .ProductDetailsticky {
-	background: #edf1ff;
+
 	border-radius: 5px;
-	padding: 20px 10px;
+	padding: 20px 9;
 }
 .ProductDetail-sticky-col:last-child {
 
@@ -1512,7 +1512,7 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
 	flex: 1 1 25%;
 	align-items: center;
 	min-width: 0;
-	padding: 0px 10px 7px;
+	padding: 0px 0px 7px;
 	text-align: center;
 }
 
@@ -2440,7 +2440,7 @@ button.Refrigerators-page:hover,
 /* sidebar filter */
 .Refrigerators-sidebar {
   position: sticky;
-  top: 50px;
+  top: 10px;
   margin: 55px 17px 0 0;
   padding: 15px;
   border-radius: 4px;
