@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { Link, NavLink } from "react-router";
 import useDropdown from "../hooks/useDropdown.js";
 import { formatPrice, useCart } from "../cart/CartContext.jsx";
 import logo from "../../public/images/tabilga-logo.png";
@@ -35,28 +34,6 @@ function Header() {
   const cart = useDropdown();
   const cartState = useCart();
   const categories = useCategories();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [query, setQuery] = useState("");
-
-  // Keep the box in sync with the URL: show the term while on the search
-  // results page, and clear it once the user navigates anywhere else.
-  useEffect(() => {
-    const isSearchPath = location.pathname === "/" || location.pathname.startsWith("/page/");
-    if (isSearchPath) {
-      const s = new URLSearchParams(location.search).get("s");
-      setQuery(s || "");
-    } else {
-      setQuery("");
-    }
-  }, [location.pathname, location.search]);
-
-  const handleSearch = (event) => {
-    event.preventDefault();
-    const q = query.trim();
-    if (q) navigate(`/?s=${encodeURIComponent(q)}`);
-  };
-
   return (
     <header className="header">
       <div className="header-top">
@@ -91,15 +68,13 @@ function Header() {
             </div>
 
             <div className="col-span-12 md:col-span-8 lg:col-span-5">
-              <form className="header-search" role="search" onSubmit={handleSearch}>
+              <form className="header-search" role="search" method="get">
                 <input
                   type="search"
                   name="s"
                   className="header-search-input"
                   placeholder="Я ИЩУ...."
                   aria-label="Поиск"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
                 />
                 <button type="submit" className="header-search-button">
                   Найти

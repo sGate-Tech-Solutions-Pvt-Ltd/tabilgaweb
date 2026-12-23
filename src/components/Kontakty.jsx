@@ -1,162 +1,19 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
-import DOMPurify from "dompurify";
-import { getPageBySlug, fetchPageHtmlFresh } from "../api/wp.js";
-import { useApi } from "../api/woocommerce.js";
-
-const CF7_FEEDBACK_URL = "https://www.tabilga.kg/wp-json/contact-form-7/v1/contact-forms/5/feedback";
-
-/*
- * Only the left-hand info column (title, hours, phone, email, address) comes
- * from the WP page's content — the contact form on the right is WordPress's
- * Contact Form 7 plugin, a server-side form shortcode with no content to pull,
- * so it stays hand-built here, same as before this page was wired to the API.
- */
-function parseContactInfo(html) {
-  const doc = new DOMParser().parseFromString(DOMPurify.sanitize(html), "text/html");
-  const texts = [...doc.querySelectorAll(".elementor-widget-text-editor .elementor-text-editor")];
-  const headings = [...doc.querySelectorAll(".elementor-widget-heading .elementor-heading-title")];
-
-  const phoneText = doc.querySelector(".elementor-widget-icon-list .elementor-icon-list-text")?.textContent.trim() || "";
-  const phoneDigits = (phoneText.match(/\d/g) || []).join("");
-
-  return {
-    title: headings[0]?.textContent.trim() || "",
-    hours: texts[0]?.textContent.trim() || "",
-    phoneText,
-    phoneDigits,
-    note: texts[1]?.textContent.trim() || "",
-    emailHtml: texts[2]?.innerHTML || "",
-    addressTitle: headings[1]?.textContent.trim() || "",
-    addressHtml: texts[3]?.querySelector("h4")?.innerHTML || texts[3]?.innerHTML || "",
-  };
-}
-
-/*
- * The contact form's CAPTCHA (cf7ic plugin) issues a fresh prompt word, icon
- * set and server-side answer hash on every page render, so it has to be
- * fetched anew each time (not the cached page) and submitted straight to
- * WordPress's own Contact Form 7 feedback endpoint — that's the only place
- * that actually knows which hash is correct.
- */
-function parseCf7Form(html) {
-  const doc = new DOMParser().parseFromString(
-    DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, svgFilters: true } }),
-    "text/html",
-  );
-  const form = doc.querySelector(".wpcf7-form");
-  const wrap = doc.querySelector(".kc_captcha");
-  if (!form || !wrap) return null;
-
-  const hidden = {};
-  form.querySelectorAll('input[type="hidden"]').forEach((input) => {
-    hidden[input.name] = input.value;
-  });
-
-  const honeypotInput = wrap.querySelector('input[name^="kc_honeypot"]');
-  const tokenInput = wrap.querySelector('input[name="kc_token"]');
-
-  const word = wrap.querySelector(".cf7ic_instructions span")?.textContent.trim() || "";
-  const options = [...wrap.querySelectorAll("label")]
-    .map((label) => ({
-      value: label.querySelector("input")?.getAttribute("value") || "",
-      ariaLabel: label.querySelector("input")?.getAttribute("aria-label") || "",
-      svgHtml: label.querySelector("svg")?.outerHTML || "",
-    }))
-    .filter((option) => option.value && option.svgHtml);
-
-  if (!word || options.length === 0) return null;
-
-  return {
-    word,
-    options,
-    hidden,
-    honeypotName: honeypotInput?.getAttribute("name") || "kc_honeypot",
-    tokenName: tokenInput?.getAttribute("name") || "kc_token",
-    tokenValue: tokenInput?.getAttribute("value") || "",
-  };
-}
 
 function Kontakty() {
-  const { data: page } = useApi(() => getPageBySlug("kontakty"), "kontakty");
-  const info = page ? parseContactInfo(page.content.rendered) : null;
-
-  const [form, setForm] = useState(null);
-  const [captchaLoading, setCaptchaLoading] = useState(true);
   const [captcha, setCaptcha] = useState("");
-  const [sending, setSending] = useState(false);
   const [status, setStatus] = useState("");
-  const [message, setMessage] = useState("");
 
-  const fetchCaptcha = async () => {
-    setCaptchaLoading(true);
-    setCaptcha("");
-    try {
-      const html = await fetchPageHtmlFresh("kontakty");
-      setForm(parseCf7Form(html));
-    } catch {
-      setForm(null);
-    } finally {
-      setCaptchaLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchCaptcha();
-  }, []);
-
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
-    if (!form) return;
-
-    if (!captcha) {
+    if (captcha !== "cup") {
       setStatus("error");
-      setMessage("Пожалуйста, выберите картинку.");
       return;
     }
-
-    const el = event.target;
-    const formData = new FormData();
-    Object.entries(form.hidden).forEach(([name, value]) => formData.append(name, value));
-    formData.append("your-name", el["your-name"].value);
-    formData.append("your-email", el["your-email"].value);
-    formData.append("tel-906", el["tel-906"].value);
-    formData.append("your-message", el["your-message"].value);
-    formData.append("kc_captcha", captcha);
-    formData.append(form.honeypotName, "");
-    formData.append(form.tokenName, form.tokenValue);
-
-    setSending(true);
-    setStatus("");
-    setMessage("");
-
-    try {
-      const res = await fetch(CF7_FEEDBACK_URL, {
-        method: "POST",
-        body: formData,
-        headers: { Accept: "application/json" },
-      });
-      const data = await res.json();
-
-      if (data.status === "mail_sent") {
-        setStatus("sent");
-        setMessage("Спасибо за Ваше сообщение. Оно было отправлено.");
-        el.reset();
-      } else {
-        setStatus("error");
-        // WordPress replies in English (the form's _wpcf7_locale is en_US even
-        // though its labels are Russian) — translate the one error a user can
-        // actually act on; anything else falls back to a generic message.
-        const captchaError = data.invalid_fields?.some((field) => field.into?.includes("kc_captcha"));
-        setMessage(captchaError ? "Пожалуйста, выберите правильную картинку." : "Не удалось отправить сообщение. Проверьте поля формы.");
-      }
-    } catch {
-      setStatus("error");
-      setMessage("Что-то пошло не так. Попробуйте позже.");
-    } finally {
-      setSending(false);
-      fetchCaptcha();
-    }
+    setStatus("sent");
+    event.target.reset();
+    setCaptcha("");
   };
 
   return (
@@ -182,24 +39,32 @@ function Kontakty() {
         <div className="container">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[41.1%_58.9%] gap-y-10">
             <div className="kontakty-info">
-              <h1 className="kontakty-title">{info?.title}</h1>
+              <h1 className="kontakty-title">Contacts us</h1>
 
-              <p className="kontakty-hours">{info?.hours}</p>
+              <p className="kontakty-hours">Телефон доверия ежедневно с 09:30 до 18:30</p>
 
-              {info?.phoneDigits && (
-                <a className="kontakty-phone grid grid-cols-[auto_1fr] items-center" href={`tel:${info.phoneDigits}`}>
-                  <i className="kontakty-phone-icon fas fa-phone-alt" aria-hidden="true"></i>
-                  <span className="kontakty-phone-text">{info.phoneText}</span>
-                </a>
-              )}
+              <a className="kontakty-phone grid grid-cols-[auto_1fr] items-center" href="tel:0505888880">
+                <i className="kontakty-phone-icon fas fa-phone-alt" aria-hidden="true"></i>
+                <span className="kontakty-phone-text">Тел 24/7: 0 505 888-880</span>
+              </a>
 
-              <p className="kontakty-text">{info?.note}</p>
+              <p className="kontakty-text">звонки с мобильного телефона бесплатны</p>
 
-              <p className="kontakty-text kontakty-email" dangerouslySetInnerHTML={{ __html: info?.emailHtml || "" }} />
+              <p className="kontakty-text kontakty-email">
+                Email: <a href="mailto:tabilgatrading@gmail.com">tabilgatrading@gmail.com</a>
+              </p>
 
-              <h3 className="kontakty-subtitle">{info?.addressTitle}</h3>
+              <h3 className="kontakty-subtitle">Дарек:</h3>
 
-              <h4 className="kontakty-address" dangerouslySetInnerHTML={{ __html: info?.addressHtml || "" }} />
+              <h4 className="kontakty-address">
+                Торговый комплекс «ТК» Табылга г.Бишкек,
+                <br />
+                проспект Жибек-Жолу №124 пересекает ул. Буденого,
+                <br />
+                район Аламединского рынка
+                <br />
+                Бишкек
+              </h4>
             </div>
 
             <div className="kontakty-form-col">
@@ -209,16 +74,7 @@ function Kontakty() {
                 <strong>Call center (Круглосуточно Отвечаем)</strong>
               </p>
 
-              {/*
-               * translate="no": Chrome's auto-translate rewrites this form's text
-               * nodes, and when submitting triggers several state updates at once
-               * (button text, status message, captcha refresh, field reset) React
-               * tries to patch DOM nodes Translate has already replaced, crashing
-               * the whole app to a blank screen ("Failed to execute 'removeChild'
-               * on 'Node'" — a known React/Google Translate conflict). Excluding
-               * this form from translation avoids it.
-               */}
-              <form className="kontakty-form notranslate grid grid-cols-1 gap-5" onSubmit={handleSubmit} translate="no">
+              <form className="kontakty-form grid grid-cols-1 gap-5" onSubmit={handleSubmit}>
                 <label className="kontakty-label">
                   Ваше имя:
                   <input className="kontakty-field" type="text" name="your-name" placeholder="Введите свое имя" required />
@@ -231,7 +87,7 @@ function Kontakty() {
 
                 <label className="kontakty-label">
                   Телефон:
-                  <input className="kontakty-field" type="tel" name="tel-906" placeholder="Введите свой Телефон" required />
+                  <input className="kontakty-field" type="tel" name="tel" placeholder="Введите свой Телефон" required />
                 </label>
 
                 <label className="kontakty-label">
@@ -240,63 +96,44 @@ function Kontakty() {
                 </label>
 
                 <fieldset className="kontakty-captcha">
-                  {captchaLoading ? (
-                    <legend className="kontakty-captcha-text">Загрузка капчи...</legend>
-                  ) : form ? (
-                    <>
-                      <legend className="kontakty-captcha-text">
-                        Пожалуйста, докажите, что вы человек, выбрав<span> {form.word}</span>.
-                      </legend>
+                  <legend className="kontakty-captcha-text">
+                    Пожалуйста, докажите, что вы человек, выбрав<span> чашка</span>.
+                  </legend>
 
-                      <div className="flex items-center gap-2.5">
-                        <div className="grid grid-cols-[repeat(3,auto)] justify-start gap-2.5">
-                          {form.options.map((option) => (
-                            <label
-                              key={option.value}
-                              className={captcha === option.value ? "kontakty-captcha-option is-selected" : "kontakty-captcha-option"}
-                            >
-                              <input
-                                type="radio"
-                                name="kc_captcha"
-                                value={option.value}
-                                aria-label={option.ariaLabel}
-                                checked={captcha === option.value}
-                                onChange={() => setCaptcha(option.value)}
-                              />
-                              <span dangerouslySetInnerHTML={{ __html: option.svgHtml }} />
-                            </label>
-                          ))}
-                        </div>
+                  <div className="grid grid-cols-[repeat(3,auto)] justify-start gap-2.5">
+                    <label className={captcha === "cup" ? "kontakty-captcha-option is-selected" : "kontakty-captcha-option"}>
+                      <input type="radio" name="kc_captcha" value="cup" aria-label="1" checked={captcha === "cup"} onChange={() => setCaptcha("cup")} />
+                      <svg aria-hidden="true" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512">
+                        <path fill="currentColor" d="M192 384h192c53 0 96-43 96-96h32a128 128 0 000-256H120c-13 0-24 11-24 24v232c0 53 43 96 96 96zM512 96a64 64 0 010 128h-32V96h32zm48 384H48c-47 0-61-64-36-64h584c25 0 11 64-36 64z" />
+                      </svg>
+                    </label>
 
-                        <button
-                          type="button"
-                          className="kontakty-captcha-refresh"
-                          onClick={fetchCaptcha}
-                          title="Обновить капчу"
-                          aria-label="Обновить капчу"
-                        >
-                          <i className="fas fa-sync-alt" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex items-center gap-2.5">
-                      <legend className="kontakty-captcha-text is-error">Не удалось загрузить капчу.</legend>
-                      <button type="button" className="kontakty-captcha-refresh" onClick={fetchCaptcha}>
-                        <i className="fas fa-sync-alt" aria-hidden="true"></i>
-                      </button>
-                    </div>
-                  )}
+                    <label className={captcha === "flag" ? "kontakty-captcha-option is-selected" : "kontakty-captcha-option"}>
+                      <input type="radio" name="kc_captcha" value="flag" aria-label="2" checked={captcha === "flag"} onChange={() => setCaptcha("flag")} />
+                      <svg aria-hidden="true" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+                        <path fill="currentColor" d="M350 99c-54 0-98-35-166-35-25 0-47 4-68 12a56 56 0 004-24C118 24 95 1 66 0a56 56 0 00-34 102v386c0 13 11 24 24 24h16c13 0 24-11 24-24v-94c28-12 64-23 114-23 54 0 98 35 166 35 48 0 86-16 122-41 9-6 14-15 14-26V96c0-23-24-39-45-29-35 16-77 32-117 32z" />
+                      </svg>
+                    </label>
+
+                    <label className={captcha === "tree" ? "kontakty-captcha-option is-selected" : "kontakty-captcha-option"}>
+                      <input type="radio" name="kc_captcha" value="tree" aria-label="3" checked={captcha === "tree"} onChange={() => setCaptcha("tree")} />
+                      <svg aria-hidden="true" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512">
+                        <path fill="currentColor" d="M377 375l-83-87h34c21 0 32-25 17-40l-82-88h33c21 0 32-25 18-40L210 8c-10-11-26-11-36 0L70 120c-14 15-3 40 18 40h33l-82 88c-15 15-4 40 17 40h34L7 375c-15 16-4 41 17 41h120c0 33-11 49-34 68-12 9-5 28 10 28h144c15 0 22-19 10-28-20-16-34-32-34-68h120c21 0 32-25 17-41z" />
+                      </svg>
+                    </label>
+                  </div>
                 </fieldset>
 
                 <div>
-                  <button className="kontakty-submit" type="submit" disabled={sending}>
-                    {sending ? "Отправка..." : "Send Message"}
-                  </button>
+                  <button className="kontakty-submit" type="submit">Send Message</button>
                 </div>
 
-                {status === "error" && <p className="kontakty-response is-error">{message}</p>}
-                {status === "sent" && <p className="kontakty-response is-success">{message}</p>}
+                {status === "error" && (
+                  <p className="kontakty-response is-error">Пожалуйста, выберите правильную картинку.</p>
+                )}
+                {status === "sent" && (
+                  <p className="kontakty-response is-success">Спасибо за Ваше сообщение. Оно было отправлено.</p>
+                )}
               </form>
             </div>
           </div>

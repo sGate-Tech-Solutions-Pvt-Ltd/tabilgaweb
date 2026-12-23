@@ -1,88 +1,6 @@
-import { Link, useNavigate, useParams } from "react-router";
-import DOMPurify from "dompurify";
-import {
-  decodeHtml,
-  featuredImageUrl,
-  formatArchiveMonth,
-  getAdjacentPost,
-  getCategoryArchive,
-  getMediaById,
-  getPopularTags,
-  getPostBySlug,
-  getPostsByCategory,
-  getTagsByIds,
-  getUserById,
-} from "../api/wp.js";
-import { useApi } from "../api/woocommerce.js";
-
-const CATEGORY = "lotereya";
-
-function formatDate(iso) {
-  const d = new Date(iso);
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return `${dd}/${mm}/${d.getFullYear()}`;
-}
-
-async function withExtras(post, signal) {
-  const [media, author, tags, prev, next] = await Promise.all([
-    getMediaById(post.featured_media),
-    getUserById(post.author),
-    getTagsByIds(post.tags),
-    getAdjacentPost(CATEGORY, post.date, "older", { signal }),
-    getAdjacentPost(CATEGORY, post.date, "newer", { signal }),
-  ]);
-  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-  return {
-    post,
-    imageUrl: featuredImageUrl(media),
-    authorName: author?.name || "",
-    authorSlug: author?.slug || "",
-    tags,
-    prev,
-    next,
-  };
-}
-
-async function withThumb(post, signal) {
-  const media = await getMediaById(post.featured_media);
-  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-  return { ...post, imageUrl: featuredImageUrl(media) };
-}
+import { Link } from "react-router";
 
 function LotereyaDetails() {
-  const { slug } = useParams();
-  const navigate = useNavigate();
-  const handleSearch = (event) => {
-    event.preventDefault();
-    const q = new FormData(event.currentTarget).get("s")?.toString().trim();
-    if (q) navigate(`/?s=${encodeURIComponent(q)}`);
-  };
-
-  const { data, loading, error } = useApi(async (signal) => {
-    const post = await getPostBySlug(slug);
-    return withExtras(post, signal);
-  }, slug);
-
-  const { data: recent } = useApi(async (signal) => {
-    const { posts } = await getPostsByCategory(CATEGORY, { page: 1, perPage: 5, signal });
-    return posts;
-  }, "lotereya-details:recent");
-
-  const { data: archive } = useApi((signal) => getCategoryArchive(CATEGORY, { signal }), "lotereya-details:archive");
-  const { data: sidebarTags } = useApi((signal) => getPopularTags({ signal }), "lotereya-details:tags");
-
-  const { data: related } = useApi(
-    async (signal) => {
-      const { posts } = await getPostsByCategory(CATEGORY, { page: 1, perPage: 5, signal });
-      const others = posts.filter((post) => post.slug !== slug).slice(0, 4);
-      return Promise.all(others.map((post) => withThumb(post, signal)));
-    },
-    `lotereya-details:related:${slug}`,
-  );
-
-  const title = data ? decodeHtml(data.post.title.rendered) : "";
-
   return (
     <>
       <section className="pagecrumbsMain">
@@ -97,11 +15,9 @@ function LotereyaDetails() {
                 <Link to="/Lotereya" title="Лотерея">Лотерея</Link>
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
-              {data && (
-                <li>
-                  <Link to={`/${slug}`} aria-current="page">{title}</Link>
-                </li>
-              )}
+              <li>
+                <Link to="/LotereyaDetails" aria-current="page">ЭСКЕРТЕБИЗ: БАЙГЕ ОЙНОТУУ 21-ДЕКАБРДА</Link>
+              </li>
             </ol>
           </nav>
         </div>
@@ -111,109 +27,162 @@ function LotereyaDetails() {
         <div className="container">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-[30px] gap-y-10">
             <main className="lg:col-span-8">
-              {loading && !data && <p>Загрузка...</p>}
-              {error && <p>Запись не найдена.</p>}
+              <article className="LotereyaDetails-post">
+                <header className="LotereyaDetails-header">
+                  <h1 className="LotereyaDetails-title">🔔 ЭСКЕРТЕБИЗ: БАЙГЕ ОЙНОТУУ 21-ДЕКАБРДА СААТ 19:00ДО ӨТӨТ</h1>
+                  <div className="LotereyaDetails-meta">
+                    <Link to="#">Store Manager2</Link>
+                    <span className="LotereyaDetails-meta-sep">|</span>
+                    <time dateTime="2026-12-04T18:11:02+00:00">04/12/2026</time>
+                  </div>
+                </header>
 
-              {data && (
-                <article className="LotereyaDetails-post">
-                  <header className="LotereyaDetails-header">
-                    <h1 className="LotereyaDetails-title">{title}</h1>
-                    <div className="LotereyaDetails-meta">
-                      {data.authorSlug ? (
-                        <Link to={`/author/${data.authorSlug}`}>{data.authorName}</Link>
-                      ) : (
-                        data.authorName
-                      )}
-                      <span className="LotereyaDetails-meta-sep">|</span>
-                      <time dateTime={data.post.date}>{formatDate(data.post.date)}</time>
-                    </div>
-                  </header>
+                <div className="LotereyaDetails-content grid grid-cols-1 gap-5">
+                  <h2 className="LotereyaDetails-heading">🔔 ЭСКЕРТЕБИЗ: БАЙГЕ ОЙНОТУУ 21-ДЕКАБРДА СААТ 19:00ДО ӨТӨТ</h2>
 
-                  {data.imageUrl && (
-                    <figure className="LotereyaDetails-image">
-                      <img src={data.imageUrl} alt="" loading="lazy" />
-                    </figure>
-                  )}
+                  <figure className="LotereyaDetails-image">
+                    <img
+                      src="https://www.tabilga.kg/wp-content/uploads/2026/12/lotereya-21dec-reminder-kg.jpg"
+                      alt="Эскертебиз: байге ойнотуу 21-декабрда"
+                      loading="lazy"
+                    />
+                  </figure>
 
-                  <div
-                    className="LotereyaDetails-content"
-                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(data.post.content.rendered) }}
-                  />
+                  <div className="LotereyaDetails-text">
+                    <p>Достор, «Табылга» СБнун эң жаңы жылдык окуясы абдан жакын! 🎄</p>
+                    <p>
+                      📅 <strong>Качан:</strong> 21-декабрда, саат 19:00до
+                      <br />
+                      📍 <strong>Кайда:</strong> «Табылга» СБнун парковкасында (Бишкек шаары, Жибек-Жолу проспектиси, 124)
+                      <br />
+                      🏆 <strong>Эмне ойнотулат:</strong> жаңы Changan X5 Plus жана башка байгелер
+                    </p>
+                    <p>
+                      Алдын ала келиңиз, жылуураак кийиниңиз жана лотерея билетиңизди алып келиңиз — баарын чогуу, жаңы
+                      жылдык отторду астында ойнотобуз ✨
+                    </p>
+                    <p>Бардык катышуучуларга ийгилик! 🍀</p>
+                  </div>
 
-                  {data.tags.length > 0 && (
-                    <footer className="LotereyaDetails-footer">
-                      Теги:
-                      {data.tags.map((tag) => (
-                        <Link to={`/tag/${tag.slug}`} className="LotereyaDetails-tag" key={tag.id}>{tag.name}</Link>
-                      ))}
-                    </footer>
-                  )}
-                </article>
-              )}
+                  <hr className="LotereyaDetails-divider" />
 
-              {data && (
-                <div className="LotereyaDetails-author">
-                  <h4 className="LotereyaDetails-author-name">
-                    {data.authorSlug ? (
-                      <Link to={`/author/${data.authorSlug}`}>{data.authorName}</Link>
-                    ) : (
-                      data.authorName
-                    )}
-                  </h4>
-                </div>
-              )}
+                  <h2 className="LotereyaDetails-heading">🔔 НАПОМИНАЕМ: РОЗЫГРЫШ ЛОТЕРЕИ СОСТОИТСЯ 21 ДЕКАБРЯ В 19:00</h2>
 
-              {data && (data.prev || data.next) && (
-                <nav className="LotereyaDetails-nav grid grid-cols-1 sm:grid-cols-2 gap-[30px]" aria-label="Записи">
-                  {data.prev && (
-                    <Link to={`/${data.prev.slug}`} className="LotereyaDetails-nav-link is-prev" rel="prev">
-                      <span className="sr-only">Предыдущая</span>
-                      <i className="fas fa-chevron-left" aria-hidden="true"></i>
-                      <span className="LotereyaDetails-nav-text">Предыдущая</span>
-                      <span className="LotereyaDetails-nav-title">{decodeHtml(data.prev.title.rendered)}</span>
-                    </Link>
-                  )}
-                  {data.next && (
-                    <Link to={`/${data.next.slug}`} className="LotereyaDetails-nav-link is-next" rel="next">
-                      <span className="sr-only">Следующий</span>
-                      <i className="fas fa-chevron-right" aria-hidden="true"></i>
-                      <span className="LotereyaDetails-nav-text">Следующий</span>
-                      <span className="LotereyaDetails-nav-title">{decodeHtml(data.next.title.rendered)}</span>
-                    </Link>
-                  )}
-                </nav>
-              )}
+                  <figure className="LotereyaDetails-image">
+                    <img
+                      src="https://www.tabilga.kg/wp-content/uploads/2026/12/lotereya-21dec-reminder-ru.jpg"
+                      alt="Напоминаем: розыгрыш 21 декабря в 19:00"
+                      loading="lazy"
+                    />
+                  </figure>
 
-              {related && related.length > 0 && (
-                <div className="LotereyaDetails-related">
-                  <h4 className="LotereyaDetails-related-heading">Related Posts</h4>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-[30px] gap-y-6">
-                    {related.map((post) => (
-                      <div className="grid grid-cols-[120px_1fr] gap-x-5" key={post.id}>
-                        {post.imageUrl && (
-                          <figure className="LotereyaDetails-related-thumb">
-                            <Link to={`/${post.slug}`} aria-hidden="true" tabIndex={-1}>
-                              <img src={post.imageUrl} alt="" width="150" height="85" loading="lazy" />
-                            </Link>
-                          </figure>
-                        )}
-                        <div>
-                          <time className="LotereyaDetails-related-date" dateTime={post.date}>{formatDate(post.date)}</time>
-                          <h6 className="LotereyaDetails-related-title">
-                            <Link to={`/${post.slug}`}>{decodeHtml(post.title.rendered)}</Link>
-                          </h6>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="LotereyaDetails-text">
+                    <p>Друзья, самое новогоднее событие ТК «Табылга» уже совсем близко! 🎄</p>
+                    <p>
+                      📅 <strong>Когда:</strong> 21 декабря, в 19:00
+                      <br />
+                      📍 <strong>Где:</strong> на парковке у торгового комплекса «Табылга» (г. Бишкек, проспект Жибек-Жолу, 124)
+                      <br />
+                      🏆 <strong>Что разыгрываем:</strong> новый Changan X5 Plus и другие призы
+                    </p>
+                    <p>
+                      Приходите заранее, оденьтесь потеплее и возьмите с собой лотерейный билет — разыграем всё вместе,
+                      под новогодние огни ✨
+                    </p>
+                    <p>Удачи всем участникам! 🍀</p>
                   </div>
                 </div>
-              )}
+
+                <footer className="LotereyaDetails-footer">
+                  Теги:
+                  <Link to="#" className="LotereyaDetails-tag">Лотерея</Link>
+                  <Link to="#" className="LotereyaDetails-tag">Розыгрыш</Link>
+                </footer>
+              </article>
+
+              <div className="LotereyaDetails-author">
+                <h4 className="LotereyaDetails-author-name">
+                  <Link to="#">Store Manager2</Link>
+                </h4>
+              </div>
+
+              <nav className="LotereyaDetails-nav grid grid-cols-1 sm:grid-cols-2 gap-[30px]" aria-label="Записи">
+                <Link to="#" className="LotereyaDetails-nav-link is-prev" rel="prev">
+                  <span className="sr-only">Предыдущая</span>
+                  <i className="fas fa-chevron-left" aria-hidden="true"></i>
+                  <span className="LotereyaDetails-nav-text">Предыдущая</span>
+                  <span className="LotereyaDetails-nav-title">
+                    🎄 ЛОТЕРЕЯ БИЛЕТИНИН БАРДЫК ЭЭЛЕРИ — СИЗДИ 21-ДЕКАБРДА СААТ 19:00ДО КҮТӨБҮЗ!
+                  </span>
+                </Link>
+              </nav>
+
+              <div className="LotereyaDetails-related">
+                <h4 className="LotereyaDetails-related-heading">Related Posts</h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-[30px] gap-y-6">
+                  <div className="grid grid-cols-[120px_1fr] gap-x-5">
+                    <figure className="LotereyaDetails-related-thumb">
+                      <Link to="#" aria-hidden="true" tabIndex={-1}>
+                        <img src="https://www.tabilga.kg/wp-content/uploads/2026/12/lotereya-21dec-ticket-holders-kg-wide-150x85.jpg" alt="" width="150" height="85" loading="lazy" />
+                      </Link>
+                    </figure>
+                    <div>
+                      <time className="LotereyaDetails-related-date" dateTime="2026-12-04T18:10:53+00:00">04/12/2026</time>
+                      <h6 className="LotereyaDetails-related-title">
+                        <Link to="#">🎄 ЛОТЕРЕЯ БИЛЕТИНИН БАРДЫК ЭЭЛЕРИ — СИЗДИ 21-ДЕКАБРДА СААТ 19:00ДО КҮТӨБҮЗ!</Link>
+                      </h6>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-[120px_1fr] gap-x-5">
+                    <figure className="LotereyaDetails-related-thumb">
+                      <Link to="#" aria-hidden="true" tabIndex={-1}>
+                        <img src="https://www.tabilga.kg/wp-content/uploads/2026/10/ly-prize-car-150x85.png" alt="" width="150" height="85" loading="lazy" />
+                      </Link>
+                    </figure>
+                    <div>
+                      <time className="LotereyaDetails-related-date" dateTime="2026-10-01T12:00:00+00:00">01/10/2026</time>
+                      <h6 className="LotereyaDetails-related-title">
+                        <Link to="#">🚗 «Табылга» ТКсынын жаңы лотереясынын башкы байгеси — жаңы Changan X5 Plus!</Link>
+                      </h6>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-[120px_1fr] gap-x-5">
+                    <figure className="LotereyaDetails-related-thumb">
+                      <Link to="#" aria-hidden="true" tabIndex={-1}>
+                        <img src="https://www.tabilga.kg/wp-content/uploads/2026/10/ly-prize-washer-kg-150x85.jpeg" alt="" width="150" height="85" loading="lazy" />
+                      </Link>
+                    </figure>
+                    <div>
+                      <time className="LotereyaDetails-related-date" dateTime="2026-10-01T11:00:00+00:00">01/10/2026</time>
+                      <h6 className="LotereyaDetails-related-title">
+                        <Link to="#">🎄🎁 «ТАБЫЛГА» СБрунда ЖАҢЫ ЖЫЛДЫК ЛОТЕРЕЯНЫН БАЙГЕЛЕРИ!</Link>
+                      </h6>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-[120px_1fr] gap-x-5">
+                    <figure className="LotereyaDetails-related-thumb">
+                      <Link to="#" aria-hidden="true" tabIndex={-1}>
+                        <img src="https://www.tabilga.kg/wp-content/uploads/2026/10/ly-new-kg-1-150x85.jpg" alt="" width="150" height="85" loading="lazy" />
+                      </Link>
+                    </figure>
+                    <div>
+                      <time className="LotereyaDetails-related-date" dateTime="2026-10-01T10:00:00+00:00">01/10/2026</time>
+                      <h6 className="LotereyaDetails-related-title">
+                        <Link to="#">🎄🎉 5-ОКТЯБРДА — «ТАБЫЛГА» ТКСЫНДА ЖАҢЫ ЛОТЕРЕЯ!</Link>
+                      </h6>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </main>
 
             <aside className="LotereyaDetails-sidebar lg:col-span-4">
               <div className="LotereyaDetails-widget">
-                <form className="LotereyaDetails-search grid grid-cols-[1fr_auto] gap-2.5" role="search" onSubmit={handleSearch}>
+                <form className="LotereyaDetails-search grid grid-cols-[1fr_auto] gap-2.5" role="search" onSubmit={(event) => event.preventDefault()}>
                   <label>
                     <span className="sr-only">Search for:</span>
                     <input type="search" className="LotereyaDetails-search-field" placeholder="Введите поиск по ключевым словам" name="s" />
@@ -227,22 +196,33 @@ function LotereyaDetails() {
               <div className="LotereyaDetails-widget">
                 <h4 className="LotereyaDetails-widget-title">Свежие записи</h4>
                 <ul className="LotereyaDetails-links">
-                  {(recent || []).map((post) => (
-                    <li key={post.id}>
-                      <Link to={`/${post.slug}`}>{decodeHtml(post.title.rendered)}</Link>
-                    </li>
-                  ))}
+                  <li><Link to="/LotereyaDetails">🔔 ЭСКЕРТЕБИЗ: БАЙГЕ ОЙНОТУУ 21-ДЕКАБРДА СААТ 19:00ДО ӨТӨТ</Link></li>
+                  <li><Link to="#">🎄 ЛОТЕРЕЯ БИЛЕТИНИН БАРДЫК ЭЭЛЕРИ — СИЗДИ 21-ДЕКАБРДА СААТ 19:00ДО КҮТӨБҮЗ!</Link></li>
+                  <li><Link to="#">🚗 «Табылга» ТКсынын жаңы лотереясынын башкы байгеси — жаңы Changan X5 Plus!</Link></li>
+                  <li><Link to="#">🎄🎁 «ТАБЫЛГА» СБрунда ЖАҢЫ ЖЫЛДЫК ЛОТЕРЕЯНЫН БАЙГЕЛЕРИ!</Link></li>
+                  <li><Link to="#">🎄🎉 5-ОКТЯБРДА — «ТАБЫЛГА» ТКСЫНДА ЖАҢЫ ЛОТЕРЕЯ!</Link></li>
                 </ul>
               </div>
 
               <div className="LotereyaDetails-widget">
                 <h4 className="LotereyaDetails-widget-title">Архивы</h4>
                 <ul className="LotereyaDetails-links">
-                  {(archive || []).map(({ ym, count }) => (
-                    <li key={ym}>
-                      <Link to={`/${ym.replace("-", "/")}`}>{formatArchiveMonth(ym)} ({count})</Link>
-                    </li>
-                  ))}
+                  <li><Link to="#">Декабрь 2026</Link></li>
+                  <li><Link to="#">Октябрь 2026</Link></li>
+                  <li><Link to="#">Сентябрь 2026</Link></li>
+                  <li><Link to="#">Август 2026</Link></li>
+                  <li><Link to="#">Июль 2026</Link></li>
+                  <li><Link to="#">Май 2026</Link></li>
+                  <li><Link to="#">Январь 2026</Link></li>
+                  <li><Link to="#">Декабрь 2025</Link></li>
+                  <li><Link to="#">Ноябрь 2025</Link></li>
+                  <li><Link to="#">Октябрь 2025</Link></li>
+                  <li><Link to="#">Сентябрь 2025</Link></li>
+                  <li><Link to="#">Август 2025</Link></li>
+                  <li><Link to="#">Январь 2025</Link></li>
+                  <li><Link to="#">Июль 2024</Link></li>
+                  <li><Link to="#">Июнь 2024</Link></li>
+                  <li><Link to="#">Март 2022</Link></li>
                 </ul>
               </div>
 
@@ -257,11 +237,12 @@ function LotereyaDetails() {
               <div className="LotereyaDetails-widget">
                 <h4 className="LotereyaDetails-widget-title">Теги</h4>
                 <div className="LotereyaDetails-tagcloud">
-                  {(sidebarTags || []).map((tag) => (
-                    <Link to={`/tag/${tag.slug}`} className="LotereyaDetails-cloud-tag" key={tag.id} aria-label={`${tag.name} (${tag.count} элементов)`}>
-                      {tag.name}
-                    </Link>
-                  ))}
+                  <Link to="#" className="LotereyaDetails-cloud-tag" aria-label="Благотворительность (9 элементов)">Благотворительность</Link>
+                  <Link to="#" className="LotereyaDetails-cloud-tag" aria-label="Делай добро (9 элементов)">Делай добро</Link>
+                  <Link to="#" className="LotereyaDetails-cloud-tag" aria-label="Итоги (3 элемента)">Итоги</Link>
+                  <Link to="#" className="LotereyaDetails-cloud-tag" aria-label="Лотерея (34 элемента)">Лотерея</Link>
+                  <Link to="#" className="LotereyaDetails-cloud-tag" aria-label="Объявление (5 элементов)">Объявление</Link>
+                  <Link to="#" className="LotereyaDetails-cloud-tag" aria-label="Розыгрыш (16 элементов)">Розыгрыш</Link>
                 </div>
               </div>
             </aside>
