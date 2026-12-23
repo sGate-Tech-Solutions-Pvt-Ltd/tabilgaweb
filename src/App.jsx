@@ -19,6 +19,8 @@ import Arenda from "./components/Arenda.jsx";
 import Lotereya from "./components/Lotereya.jsx";
 import LotereyaDetails from "./components/LotereyaDetails.jsx";
 import SearchPage from "./components/SearchPage.jsx";
+import Loader from "./components/Loader.jsx";
+
 
 import CategoryPage, { CategoryByPath } from "./pages/CategoryPage.jsx";
 import { BlogSearch } from "./pages/BlogPage.jsx";
@@ -50,7 +52,10 @@ function App() {
   <Route path="Lotereya" element={<Lotereya />} />
   <Route path="LotereyaDetails" element={<LotereyaDetails />} />
   <Route path="SearchPage" element={<SearchPage />} />
-        
+  
+
+
+
         <Route path="category/:id" element={<CategoryPage />} />
         <Route path="tag/:id" element={<CategoryPage type="tag" />} />
         {/* blog search (sidebar of blog pages and posts) */}
@@ -59,7 +64,9 @@ function App() {
         {/* tabilga.kg URLs: /stiralnyye-mashiny/, /tehnika-kuhni/gazovyye-plity/, /<product-slug>/ ... (keep last) */}
         <Route path="*" element={<CategoryByPath />} />
       </Route>
+            <Route path="Loader" element={<Loader />} />  
     </Routes>
+    
   )
 }
 

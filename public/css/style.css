@@ -360,7 +360,7 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
 
 /* Header: catalog and menu */
 .header-bottom {
-  margin-top: 42px;
+  margin-top: 28px;
 }
 
 .header-buttons {
@@ -460,7 +460,14 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   font-size: 15px;
   line-height: 22px;
   letter-spacing: normal;
+  position: relative;
 }
+.footer-strip {
+	position: absolute;
+	bottom: 0;
+	right: 10px;
+}
+
 
 .footer a {
   color: #2449ce;
@@ -518,7 +525,7 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
 }
 
 .footer-links {
-  margin: 32px 0 0;
+  margin: 2px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1132,18 +1139,20 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
-
+.ProductDetailsticky {
+	display: none;
+}
 .ProductDetail-input {
-  display: block;
-  width: 61%;
-  height: 34px;
-  margin: 43px 0 0 20px;
-  padding: 5px 4px;
-  border: 1px solid #ebeced;
-  border-radius: 4px;
-  background: #fff;
-  color: #8a9099;
-  font-size: 18px;
+	display: block;
+	width: 61%;
+	height: 34px;
+	margin: 23px 0 0 0px;
+	padding: 5px 4px;
+	border: 1px solid #ebeced;
+	border-radius: 4px;
+	background: #fff;
+	color: #8a9099;
+	font-size: 18px;
 }
 
 .ProductDetail-input:focus {
@@ -1153,7 +1162,7 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
 
 .ProductDetail-captcha {
   width: 61%;
-  margin: 59px 0 0 20px;
+  margin: 19px 0 0 0px;
   padding: 10px;
   border: 1px solid #8a9099;
   text-align: center;
@@ -1532,11 +1541,10 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
 }
 
 .ProductDetail-sticky-name span {
-  font-size: 18px;
-  line-height: 28.08px;
-  color: #000;
+	font-size: 15px;
+	line-height: 20.08px;
+	color: #000;
 }
-
 .ProductDetail-sticky-price {
   font-size: 18px;
   line-height: 28.08px;
@@ -2171,13 +2179,13 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
 } 
 /* Refrigerators (category page) */
 .Refrigerators {
-  padding: 50px 0 60px;
+  padding: 0px 0 60px;
   font-family: Roboto, sans-serif;
   color: #8a9099;
 }
 
 .Refrigerators-title {
-  margin: 0 0 26px;
+  margin: 0 0 16px;
   font-size: 36px;
   font-weight: 700;
   line-height: 50.4px;
@@ -2185,7 +2193,7 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
 }
 
 .Refrigerators-content {
-  padding-top: 45px;
+  padding-top: 5px;
 }
 
 /* brand logos + sorting */
@@ -2495,7 +2503,7 @@ button.Refrigerators-page:hover,
 .Refrigerators-sidebar {
   position: sticky;
   top: 10px;
-  margin: 55px 17px 0 0;
+  margin: 5px 17px 0 0;
   padding: 15px;
   border-radius: 4px;
   background: #fff;
@@ -3044,7 +3052,7 @@ button.Refrigerators-page:hover,
 
 /* charity (blog archive page) */
 .charity {
-  padding: 50px 0 60px;
+  padding: 0px 0 60px;
   font-family: Roboto, sans-serif;
   font-size: 18px;
   line-height: 1.56;
@@ -4853,4 +4861,31 @@ button.Refrigerators-page:hover,
 .sitname {
 	padding: 0 0 0 20px;
 	display: inline-block;
+}
+
+
+
+.loaderpage {
+
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.loaderbox figure {
+  background: #e31e24;
+  border-radius: 50%;
+  height: 58px;
+  width: 58px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+.loaderbox figure img {
+  max-width: 52px;
+}
+.loaderbox p {
+	font-size: 15px;
+	margin: 0px 0 0;
 }
