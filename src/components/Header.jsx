@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import useDropdown from "../hooks/useDropdown.js";
+import { formatPrice, useCart } from "../cart/CartContext.jsx";
 import logo from "../../public/images/tabilga-logo.png";
 import { categoryLink, findCategoryByName, useCategories } from "../api/woocommerce.js";
 
@@ -25,6 +26,7 @@ const CATALOG_MENU = [
 function Header() {
   const catalog = useDropdown();
   const cart = useDropdown();
+  const cartState = useCart();
   const categories = useCategories();
   return (
     <header className="header">
@@ -137,7 +139,7 @@ function Header() {
                     onClick={cart.handleClick}
                   >
                     <i className="fas fa-shopping-cart" aria-hidden="true"></i>
-                    <span className="header-cart-count">5</span>
+                    <span className="header-cart-count">{cartState.count}</span>
                   </button>
 
                   <div
@@ -148,72 +150,54 @@ function Header() {
                         : "header-cart-dropdown"
                     }
                   >
-                    <ul className="header-cart-list">
-                      <li className="header-cart-item">
-                        <Link to="#" className="header-cart-remove" aria-label="Удалить эту позицию">
-                          <i className="fas fa-times" aria-hidden="true"></i>
-                        </Link>
-                        <Link to="#" className="header-cart-product">
-                          <img src="/images/products/delano-2026-1-ky.jpg" alt="Диван угловой «Дэлано» (2026) с лежаком" width="100" height="100" loading="lazy" />
-                          <span>Диван угловой «Дэлано» (2026) с лежаком</span>
-                        </Link>
-                        <span className="header-cart-quantity">
-                          2 × <strong>35,000.00сом</strong>
-                        </span>
-                      </li>
-                      <li className="header-cart-item">
-                        <Link to="#" className="header-cart-remove" aria-label="Удалить эту позицию">
-                          <i className="fas fa-times" aria-hidden="true"></i>
-                        </Link>
-                        <Link to="#" className="header-cart-product">
-                          <img src="/images/products/stol-transformer-arna-korichnevyj-300.jpg" alt="Стол-трансформер &quot;Арна&quot; (коричневый)" width="100" height="100" loading="lazy" />
-                          <span>Стол-трансформер &quot;Арна&quot; (коричневый)</span>
-                        </Link>
-                        <span className="header-cart-quantity">
-                          1 × <strong>14,000.00сом</strong>
-                        </span>
-                      </li>
-                      <li className="header-cart-item">
-                        <Link to="#" className="header-cart-remove" aria-label="Удалить эту позицию">
-                          <i className="fas fa-times" aria-hidden="true"></i>
-                        </Link>
-                        <Link to="#" className="header-cart-product">
-                          <img src="/images/products/stiralnaya-mashina-tcl-6-kg-300.jpg" alt="Стиральная машина TCL 6 кг" width="100" height="100" loading="lazy" />
-                          <span>Стиральная машина TCL 6 кг</span>
-                        </Link>
-                        <span className="header-cart-quantity">
-                          1 × <strong>26,000.00сом</strong>
-                        </span>
-                      </li>
-                      <li className="header-cart-item">
-                        <Link to="#" className="header-cart-remove" aria-label="Удалить эту позицию">
-                          <i className="fas fa-times" aria-hidden="true"></i>
-                        </Link>
-                        <Link to="#" className="header-cart-product">
-                          <img src="/images/products/mini-duhovka-artel-36-litrov-300.jpg" alt="Мини-духовка Artel объемом 36 литров" width="100" height="100" loading="lazy" />
-                          <span>Мини-духовка Artel объемом 36 литров</span>
-                        </Link>
-                        <span className="header-cart-quantity">
-                          1 × <strong>6,000.00сом</strong>
-                        </span>
-                      </li>
-                    </ul>
+                    {cartState.items.length === 0 ? (
+                      <p>Нет товаров в корзине.</p>
+                    ) : (
+                      <>
+                        <ul className="header-cart-list">
+                          {cartState.items.map((item) => (
+                            <li key={item.id} className="header-cart-item">
+                              <Link
+                                to="#"
+                                className="header-cart-remove"
+                                aria-label="Удалить эту позицию"
+                                onClick={(event) => {
+                                  event.preventDefault();
+                                  cartState.removeItem(item.id);
+                                }}
+                              >
+                                <i className="fas fa-times" aria-hidden="true"></i>
+                              </Link>
+                              <Link to={item.link} className="header-cart-product" onClick={cart.close}>
+                                {item.image && (
+                                  <img src={item.image} alt={item.name} width="100" height="100" loading="lazy" />
+                                )}
+                                <span>{item.name}</span>
+                              </Link>
+                              <span className="header-cart-quantity">
+                                {item.quantity} × <strong>{formatPrice(item.price)}</strong>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
 
-                    <p className="header-cart-total">
-                      <span>Подытог:</span>
-                      <strong>116,000.00сом</strong>
-                    </p>
+                        <p className="header-cart-total">
+                          <span>Подытог:</span>
+                          <strong>{formatPrice(cartState.subtotal)}</strong>
+                        </p>
 
-                    <div className="header-cart-buttons">
-                      <Link to="/product-details" className="header-cart-checkout">
-                        <i className="fas fa-shopping-cart" aria-hidden="true"></i>
-                        Оформление заказа
-                      </Link>
-                      <Link to="#" className="header-cart-view">
-                        <i className="fas fa-eye" aria-hidden="true"></i>
-                        Просмотр корзины
-                      </Link>
-                    </div>
+                        <div className="header-cart-buttons">
+                          <Link to="/checkout" className="header-cart-checkout" onClick={cart.close}>
+                            <i className="fas fa-shopping-cart" aria-hidden="true"></i>
+                            Оформление заказа
+                          </Link>
+                          <Link to="/checkout" className="header-cart-view" onClick={cart.close}>
+                            <i className="fas fa-eye" aria-hidden="true"></i>
+                            Просмотр корзины
+                          </Link>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

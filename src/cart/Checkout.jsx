@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { formatPrice, useCart } from "./CartContext.jsx";
 
 function Checkout() {
   const [couponOpen, setCouponOpen] = useState(false);
+  const { items, subtotal } = useCart();
 
   return (
     <>
@@ -118,54 +120,36 @@ function Checkout() {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td className="checkout-table-name">
-                      Диван угловой «Дэлано» (2026) с лежаком&nbsp;{" "}
-                      <strong className="checkout-table-qty">×&nbsp;2</strong>
-                    </td>
-                    <td className="checkout-table-total">
-                      <span className="checkout-amount">70,000.00сом</span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="checkout-table-name">
-                      Стол-трансформер &quot;Арна&quot; (коричневый)&nbsp;{" "}
-                      <strong className="checkout-table-qty">×&nbsp;1</strong>
-                    </td>
-                    <td className="checkout-table-total">
-                      <span className="checkout-amount">14,000.00сом</span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="checkout-table-name">
-                      Стиральная машина TCL 6 кг&nbsp;{" "}
-                      <strong className="checkout-table-qty">×&nbsp;1</strong>
-                    </td>
-                    <td className="checkout-table-total">
-                      <span className="checkout-amount">26,000.00сом</span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="checkout-table-name">
-                      Мини-духовка Artel объемом 36 литров&nbsp;{" "}
-                      <strong className="checkout-table-qty">×&nbsp;1</strong>
-                    </td>
-                    <td className="checkout-table-total">
-                      <span className="checkout-amount">6,000.00сом</span>
-                    </td>
-                  </tr>
+                  {items.length === 0 && (
+                    <tr>
+                      <td className="checkout-table-name" colSpan={2}>
+                        Нет товаров в корзине.
+                      </td>
+                    </tr>
+                  )}
+                  {items.map((item) => (
+                    <tr key={item.id}>
+                      <td className="checkout-table-name">
+                        {item.name}&nbsp;{" "}
+                        <strong className="checkout-table-qty">×&nbsp;{item.quantity}</strong>
+                      </td>
+                      <td className="checkout-table-total">
+                        <span className="checkout-amount">{formatPrice(item.price * item.quantity)}</span>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
                 <tfoot>
                   <tr className="checkout-table-subtotal">
                     <th>Подытог</th>
                     <td>
-                      <span className="checkout-amount">116,000.00сом</span>
+                      <span className="checkout-amount">{formatPrice(subtotal)}</span>
                     </td>
                   </tr>
                   <tr className="checkout-table-grand">
                     <th>Итого</th>
                     <td>
-                      <strong className="checkout-amount">116,000.00сом</strong>
+                      <strong className="checkout-amount">{formatPrice(subtotal)}</strong>
                     </td>
                   </tr>
                 </tfoot>

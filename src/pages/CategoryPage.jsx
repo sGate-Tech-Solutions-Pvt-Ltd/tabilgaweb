@@ -18,6 +18,7 @@ import {
   useCategories,
 } from "../api/woocommerce.js";
 import ProductDetails from "../cart/ProductDetails.jsx";
+import { useCart } from "../cart/CartContext.jsx";
 import {
   BRAND_LOGOS,
   CATEGORY_PLACEHOLDER,
@@ -108,6 +109,7 @@ function ProductItem({ product }) {
   const [first, second] = product.images;
   const badge = productBadge(product);
   const to = productLink(product);
+  const { addItem } = useCart();
 
   return (
     <li className="Refrigerators-item">
@@ -142,7 +144,7 @@ function ProductItem({ product }) {
               className="Refrigerators-price-tag"
               dangerouslySetInnerHTML={{ __html: priceHtml(product) }}
             />
-            <Link to="/checkout" className="Refrigerators-cart">
+            <Link to="/checkout" className="Refrigerators-cart" onClick={() => addItem(product)}>
               <i className="fas fa-shopping-cart"></i>
               Купить
             </Link>
