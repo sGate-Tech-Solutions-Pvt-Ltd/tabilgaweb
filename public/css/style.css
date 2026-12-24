@@ -4873,7 +4873,7 @@ button.Refrigerators-page:hover,
   align-items: center;
 }
 .loaderbox figure {
-  background: #e31e24;
+  background: #484848;
   border-radius: 50%;
   height: 58px;
   width: 58px;
@@ -4883,7 +4883,7 @@ button.Refrigerators-page:hover,
   overflow: hidden;
 }
 .loaderbox figure img {
-  max-width: 52px;
+  max-width: 52px;filter: grayscale(2);
 }
 .loaderbox p {
 	font-size: 15px;
