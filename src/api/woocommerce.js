@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 
-const API_BASE = "https://www.tabilga.kg/wp-json/wc/store";
+// Through the /store-api proxy (vite.config.js in dev, worker/index.js in
+// production) rather than straight to tabilga.kg: GET reads there are cached
+// at the edge (products rarely change minute-to-minute), so repeat visits
+// don't re-hit the origin at all.
+const API_BASE = "/store-api";
 
 /*
  * Flattens nested params the way WordPress (PHP) reads them:
@@ -19,7 +23,7 @@ function appendParams(searchParams, value, key) {
 }
 
 async function fetchJson(path, params = {}, signal) {
-  const url = new URL(`${API_BASE}${path}`);
+  const url = new URL(`${API_BASE}${path}`, window.location.origin);
   Object.entries(params).forEach(([key, value]) => appendParams(url.searchParams, value, key));
 
   const res = await fetch(url, { signal });
@@ -50,7 +54,7 @@ export const getProductsByIds = (ids, signal) =>
 
 // Same product by slug: /products?slug=... returns an array
 export async function getProductBySlug(slug, signal) {
-  const url = new URL("https://www.tabilga.kg/wp-json/wp/v2/product");
+  const url = new URL("/wp-api/product", window.location.origin);
   url.searchParams.set("slug", slug);
   url.searchParams.set("_fields", "id");
   const res = await fetch(url, { signal });
@@ -79,21 +83,18 @@ export async function getProductsPage(params, signal) {
  * Random products that are on sale and in stock, as tabilga.kg's home page
  * draws them (WooCommerce "orderby rand" over all ~10 000 discounted
  * products, any age). The Store API has no random order, so: read the total,
- * then fetch one product at each of a few random positions (offset).
- * `spare` extra picks cover duplicates the caller filters out.
+ * then fetch one contiguous page starting at a random offset — a single
+ * request instead of one per pick. `spare` extra picks (within that window)
+ * cover duplicates the caller filters out.
  */
 export async function getRandomOnSale(count, signal, spare = 4) {
   const base = { on_sale: true, stock_status: ["instock"], orderby: "date", order: "desc" };
   const { total } = await getProductsPage({ ...base, per_page: 1 }, signal);
+  if (total === 0) return [];
 
-  const offsets = new Set();
   const want = Math.min(total, count + spare);
-  while (offsets.size < want) offsets.add(Math.floor(Math.random() * total));
-
-  const pages = await Promise.all(
-    [...offsets].map((offset) => getProducts({ ...base, per_page: 1, offset }, signal)),
-  );
-  return pages.flat();
+  const offset = Math.floor(Math.random() * (total - want + 1));
+  return getProducts({ ...base, per_page: want, offset }, signal);
 }
 
 /**
@@ -120,14 +121,17 @@ export function getCollectionData(
   );
 }
 
-// The Store API caps per_page at 100, so walk every page.
+// The Store API caps per_page at 100: read page 1 to learn how many pages
+// there are, then fetch the rest concurrently instead of one at a time.
 async function getAllPages(path, signal) {
-  const all = [];
-  for (let page = 1; ; page++) {
-    const batch = await request(path, { per_page: 100, page }, signal);
-    all.push(...batch);
-    if (batch.length < 100) return all;
-  }
+  const { data: first, headers } = await fetchJson(path, { per_page: 100, page: 1 }, signal);
+  const totalPages = Number(headers.get("X-WP-TotalPages")) || 1;
+  if (totalPages <= 1) return first;
+
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, i) => request(path, { per_page: 100, page: i + 2 }, signal)),
+  );
+  return [first, ...rest].flat();
 }
 
 /*

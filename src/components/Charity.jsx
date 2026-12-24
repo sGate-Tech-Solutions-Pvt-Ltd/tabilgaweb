@@ -1,13 +1,11 @@
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
+  attachPostExtras,
   decodeHtml,
-  featuredImageUrl,
   formatArchiveMonth,
   getCategoryArchive,
-  getMediaById,
   getPopularTags,
   getPostsByCategory,
-  getUserById,
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 
@@ -18,18 +16,6 @@ function formatDate(iso) {
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}/${d.getFullYear()}`;
-}
-
-// Posts carry only `featured_media`/`author` ids — `_embed` 500s on this
-// site, so each post's image and author name are fetched separately here.
-async function withExtras(posts, signal) {
-  return Promise.all(
-    posts.map(async (post) => {
-      const [media, author] = await Promise.all([getMediaById(post.featured_media), getUserById(post.author)]);
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      return { ...post, imageUrl: featuredImageUrl(media), authorName: author?.name || "", authorSlug: author?.slug || "" };
-    }),
-  );
 }
 
 function Charity() {
@@ -54,7 +40,7 @@ function Charity() {
   const { data, loading, error } = useApi(
     async (signal) => {
       const { posts, totalPages } = await getPostsByCategory("charity", { page, perPage: PER_PAGE, signal });
-      return { posts: await withExtras(posts, signal), totalPages };
+      return { posts: await attachPostExtras(posts, signal), totalPages };
     },
     `charity:${page}`,
   );

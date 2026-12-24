@@ -84,10 +84,12 @@ const liveHome = {
 
 /*
  * /store-api → tabilga.kg's WooCommerce Store API (src/api/checkout.js: cart +
- * checkout). GET product reads work cross-origin directly (src/api/woocommerce.js),
- * but the cart/checkout endpoints are mutating POSTs that need the Cart-Token /
- * Nonce session headers to round-trip reliably, so they go through this proxy
- * instead, same as /live-home above.
+ * checkout, src/api/woocommerce.js: product reads). All of it goes through
+ * this proxy, not straight to tabilga.kg: cart/checkout are mutating POSTs
+ * that need the Cart-Token/Nonce session headers to round-trip reliably, and
+ * product GETs go through it too so production's Worker (worker/index.js)
+ * can cache them at the edge instead of every visitor's browser re-fetching
+ * the catalog from tabilga.kg on every page load.
  * Production needs the same rewrite on its server, e.g. nginx:
  *   location /store-api/ { proxy_pass https://www.tabilga.kg/wp-json/wc/store/; proxy_set_header Host www.tabilga.kg; }
  */
@@ -97,6 +99,23 @@ const storeApi = {
     changeOrigin: true,
     secure: true,
     rewrite: (path) => path.replace(/^\/store-api/, ''),
+  },
+}
+
+/*
+ * /wp-api → tabilga.kg's WordPress core REST API (src/api/wp.js,
+ * src/api/wordpress.js: blog posts, pages, categories, tags, media, users).
+ * Same reasoning as /store-api above: goes through this proxy so production's
+ * Worker can cache these GETs at the edge.
+ * Production needs the same rewrite on its server, e.g. nginx:
+ *   location /wp-api/ { proxy_pass https://www.tabilga.kg/wp-json/wp/v2/; proxy_set_header Host www.tabilga.kg; }
+ */
+const wpApi = {
+  '/wp-api': {
+    target: 'https://www.tabilga.kg/wp-json/wp/v2',
+    changeOrigin: true,
+    secure: true,
+    rewrite: (path) => path.replace(/^\/wp-api/, ''),
   },
 }
 
@@ -127,7 +146,7 @@ const liveCheckout = {
   },
 }
 
-const proxy = { ...liveHome, ...storeApi, ...liveCheckout }
+const proxy = { ...liveHome, ...storeApi, ...wpApi, ...liveCheckout }
 
 export default defineConfig({
   plugins: [

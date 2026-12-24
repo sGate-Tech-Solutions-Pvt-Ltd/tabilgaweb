@@ -2,18 +2,53 @@
  * Production Worker entry (wrangler.toml: main). This deployment is a plain
  * Cloudflare Worker with static assets, not Cloudflare Pages, so the
  * Pages-only `functions/` folder convention does nothing here — this file is
- * what actually has to intercept the handful of routes src/api/checkout.js
- * and src/api/liveHome.js call, proxying them to tabilga.kg, and otherwise
- * fall back to serving the built SPA from the assets binding. Mirrors the
- * vite dev-server proxies in vite.config.js (see its comments for why each
- * route exists) and forwards Set-Cookie back (Domain stripped, since
- * tabilga.kg's cookie domain isn't valid for this Worker's own origin) so the
- * browser keeps tabilga.kg's WooCommerce session across calls to these routes.
+ * what actually has to intercept the handful of routes src/api/checkout.js,
+ * src/api/liveHome.js, src/api/woocommerce.js and src/api/wp.js/wordpress.js
+ * call, proxying them to tabilga.kg, and otherwise fall back to serving the
+ * built SPA from the assets binding. Mirrors the vite dev-server proxies in
+ * vite.config.js (see its comments for why each route exists) and forwards
+ * Set-Cookie back (Domain stripped, since tabilga.kg's cookie domain isn't
+ * valid for this Worker's own origin) so the browser keeps tabilga.kg's
+ * WooCommerce session across calls to these routes. GETs under /store-api/
+ * products* and all of /wp-api/ are cached at the edge (cachedProxy below):
+ * that data rarely changes and was previously re-fetched from tabilga.kg on
+ * every single visitor's page load.
  */
 
 import { issueCaptchaChallenge, submitCallback } from "./gfCallback.js";
 
 const STORE_API_PREFIX = "/store-api";
+const WP_API_PREFIX = "/wp-api";
+
+// Edge cache for read-only catalog/content GETs (src/api/woocommerce.js,
+// wp.js, wordpress.js) — these used to hit tabilga.kg straight from every
+// visitor's browser on every page load. Cart/checkout stay off this path
+// (still proxied uncached below) since they carry per-visitor session state
+// that must never be served from a shared cache.
+const CACHE_TTL_SECONDS = {
+  products: 60, // prices/stock can change; keep this short
+  wp: 300, // posts/categories/tags/pages change rarely
+};
+
+async function cachedProxy(request, targetUrl, ttlSeconds, ctx) {
+  if (request.method !== "GET") return proxy(request, targetUrl);
+
+  const cache = caches.default;
+  const cacheKey = new Request(targetUrl, { method: "GET" });
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached;
+
+  const response = await proxy(request, targetUrl);
+  if (response.status === 200) {
+    const headers = new Headers(response.headers);
+    // Never replay a Set-Cookie to other visitors from a shared cache entry.
+    headers.delete("set-cookie");
+    headers.set("Cache-Control", `public, max-age=${ttlSeconds}`);
+    const toCache = new Response(response.clone().body, { status: response.status, headers });
+    ctx.waitUntil(cache.put(cacheKey, toCache));
+  }
+  return response;
+}
 
 // Anti-bot signing key for the "Call Me Back" captcha challenge. Set a real
 // one with `wrangler secret put CAPTCHA_SECRET` before shipping — this
@@ -69,7 +104,7 @@ function stripCookieDomain(cookie) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (url.pathname === "/live-home" && request.method === "GET") {
@@ -97,7 +132,19 @@ export default {
 
     if (url.pathname === STORE_API_PREFIX || url.pathname.startsWith(`${STORE_API_PREFIX}/`)) {
       const path = url.pathname.slice(STORE_API_PREFIX.length);
-      return proxy(request, `https://www.tabilga.kg/wp-json/wc/store${path}${url.search}`);
+      const targetUrl = `https://www.tabilga.kg/wp-json/wc/store${path}${url.search}`;
+      // /products* only: read-only catalog data, safe to cache by URL.
+      // /cart, /checkout etc. carry session state and must stay uncached.
+      if (path === "/products" || path.startsWith("/products/")) {
+        return cachedProxy(request, targetUrl, CACHE_TTL_SECONDS.products, ctx);
+      }
+      return proxy(request, targetUrl);
+    }
+
+    if (url.pathname === WP_API_PREFIX || url.pathname.startsWith(`${WP_API_PREFIX}/`)) {
+      const path = url.pathname.slice(WP_API_PREFIX.length);
+      const targetUrl = `https://www.tabilga.kg/wp-json/wp/v2${path}${url.search}`;
+      return cachedProxy(request, targetUrl, CACHE_TTL_SECONDS.wp, ctx);
     }
 
     return env.ASSETS.fetch(request);

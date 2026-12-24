@@ -1,15 +1,13 @@
 import { Fragment } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  attachPostExtras,
   decodeHtml,
-  featuredImageUrl,
   formatArchiveMonth,
-  getMediaById,
   getPopularTags,
   getPostsByDateRange,
   getRecentPosts,
   getSiteArchive,
-  getUserById,
   monthDateRange,
   monthName,
 } from "../api/wp.js";
@@ -22,16 +20,6 @@ function formatDate(iso) {
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}/${d.getFullYear()}`;
-}
-
-async function withExtras(posts, signal) {
-  return Promise.all(
-    posts.map(async (post) => {
-      const [media, author] = await Promise.all([getMediaById(post.featured_media), getUserById(post.author)]);
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      return { ...post, imageUrl: featuredImageUrl(media), authorName: author?.name || "", authorSlug: author?.slug || "" };
-    }),
-  );
 }
 
 function MonthArchive() {
@@ -59,7 +47,7 @@ function MonthArchive() {
     async (signal) => {
       const { after, before } = monthDateRange(ym);
       const { posts, totalPages } = await getPostsByDateRange({ page, perPage: PER_PAGE, after, before, signal });
-      return { posts: await withExtras(posts, signal), totalPages };
+      return { posts: await attachPostExtras(posts, signal), totalPages };
     },
     `month-archive:${ym}:${page}`,
   );

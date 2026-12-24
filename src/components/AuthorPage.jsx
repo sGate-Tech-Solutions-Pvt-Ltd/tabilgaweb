@@ -1,10 +1,9 @@
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  attachPostExtras,
   decodeHtml,
-  featuredImageUrl,
   formatArchiveMonth,
   getAuthorArchive,
-  getMediaById,
   getPopularTags,
   getPostsByAuthor,
   getUserBySlug,
@@ -18,18 +17,6 @@ function formatDate(iso) {
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}/${d.getFullYear()}`;
-}
-
-// Posts carry only `featured_media` — `_embed` 500s on this site, so each
-// post's image is fetched separately here.
-async function withExtras(posts, signal) {
-  return Promise.all(
-    posts.map(async (post) => {
-      const media = await getMediaById(post.featured_media);
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      return { ...post, imageUrl: featuredImageUrl(media) };
-    }),
-  );
 }
 
 function AuthorPage() {
@@ -58,7 +45,7 @@ function AuthorPage() {
     async (signal) => {
       if (!user) return null;
       const { posts, totalPages } = await getPostsByAuthor(user.id, { page, perPage: PER_PAGE, signal });
-      return { posts: await withExtras(posts, signal), totalPages };
+      return { posts: await attachPostExtras(posts, signal), totalPages };
     },
     `author:${slug}:${page}:${user?.id || ""}`,
   );

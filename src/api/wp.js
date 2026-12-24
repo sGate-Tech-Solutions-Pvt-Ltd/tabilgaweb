@@ -1,7 +1,10 @@
 // WordPress core REST API (distinct from the WooCommerce Store API in woocommerce.js).
 // Used for ordinary content pages (Dostavka, Tseny, ...) that are edited in WP as
 // Elementor pages, so `content.rendered` is Elementor-generated HTML.
-const WP_API_BASE = "https://www.tabilga.kg/wp-json/wp/v2";
+// Through the /wp-api proxy (vite.config.js in dev, worker/index.js in
+// production), which caches these GET reads at the edge, instead of hitting
+// tabilga.kg straight from the browser on every visit.
+const WP_API_BASE = "/wp-api";
 
 // A page's content never changes during a visit, so fetch it once and share it.
 const cache = new Map();
@@ -299,6 +302,57 @@ export function getUserById(id) {
     userCache.set(id, promise);
   }
   return userCache.get(id);
+}
+
+// Batched versions of getMediaById/getUserById: one request for a whole list
+// of posts' featured images (or authors) instead of one per post, which,
+// chained across a 10-post page, made listing pages slow. Shares mediaCache/
+// userCache with the singular lookups above, so either path fills the other's
+// cache.
+export async function getMediaByIds(ids) {
+  const uniqueIds = [...new Set((ids || []).filter(Boolean))];
+  const missing = uniqueIds.filter((id) => !mediaCache.has(id));
+  if (missing.length > 0) {
+    const promise = fetch(`${WP_API_BASE}/media?include=${missing.join(",")}&_fields=id,source_url,media_details`)
+      .then((res) => (res.ok ? res.json() : []))
+      .catch(() => []);
+    missing.forEach((id) => mediaCache.set(id, promise.then((list) => list.find((m) => m.id === id) ?? null)));
+  }
+  const entries = await Promise.all(uniqueIds.map(async (id) => [id, await mediaCache.get(id)]));
+  return new Map(entries);
+}
+
+export async function getUserByIds(ids) {
+  const uniqueIds = [...new Set((ids || []).filter(Boolean))];
+  const missing = uniqueIds.filter((id) => !userCache.has(id));
+  if (missing.length > 0) {
+    const promise = fetch(`${WP_API_BASE}/users?include=${missing.join(",")}&_fields=id,name,slug`)
+      .then((res) => (res.ok ? res.json() : []))
+      .catch(() => []);
+    missing.forEach((id) => userCache.set(id, promise.then((list) => list.find((u) => u.id === id) ?? null)));
+  }
+  const entries = await Promise.all(uniqueIds.map(async (id) => [id, await userCache.get(id)]));
+  return new Map(entries);
+}
+
+// Annotates a page of posts with their featured-image URL and author name/
+// slug in two requests total (one media batch, one user batch), replacing
+// the per-post getMediaById/getUserById loop every listing page used to run.
+export async function attachPostExtras(posts, signal) {
+  const [mediaMap, userMap] = await Promise.all([
+    getMediaByIds(posts.map((p) => p.featured_media)),
+    getUserByIds(posts.map((p) => p.author)),
+  ]);
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  return posts.map((post) => {
+    const author = userMap.get(post.author);
+    return {
+      ...post,
+      imageUrl: featuredImageUrl(mediaMap.get(post.featured_media)),
+      authorName: author?.name || "",
+      authorSlug: author?.slug || "",
+    };
+  });
 }
 
 const userBySlugCache = new Map();

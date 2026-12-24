@@ -2,10 +2,12 @@
  * Blog (WordPress posts) on tabilga.kg: /charity/, /lotereya/ and their posts.
  * WordPress REST API: /wp-json/wp/v2/...
  */
-const WP_BASE = "https://www.tabilga.kg/wp-json/wp/v2";
+// Through the /wp-api proxy (vite.config.js in dev, worker/index.js in
+// production), cached at the edge instead of hitting tabilga.kg directly.
+const WP_BASE = "/wp-api";
 
 async function wp(path, params = {}, signal) {
-  const url = new URL(`${WP_BASE}${path}`);
+  const url = new URL(`${WP_BASE}${path}`, window.location.origin);
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, value);
   });
