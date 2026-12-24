@@ -12,8 +12,9 @@ import {
   priceHtml,
   productLink,
   useApi,
-  useCategories, 
+  useCategories,
 } from "../api/woocommerce.js";
+import { getCaptchaChallenge, submitCallback } from "../api/callback.js";
 
 /*
  * Product page: /<product-slug>/ (same URL as tabilga.kg) or /product-details?id=123
@@ -81,7 +82,11 @@ function ProductDetailStickyBar({ name, price, rating, className = "", hidden = 
 
 /*
  * Image captcha, as on tabilga.kg: one of the icons is picked at random and
- * the visitor must select it. A new icon is picked after every wrong answer.
+ * the visitor must select it. Unlike tabilga.kg's own (decorative, never
+ * actually checked server-side — confirmed by testing it), which icon is
+ * correct and whether the answer matches is decided by the Worker
+ * (worker/gfCallback.js), not the browser: this component only renders
+ * whatever challenge it issued and relays the pick back untouched.
  */
 const CAPTCHA_ICONS = [
   {
@@ -107,93 +112,196 @@ const CAPTCHA_ICONS = [
   },
 ];
 
-const randomIcon = (exclude) => {
-  const pool = CAPTCHA_ICONS.filter((icon) => icon.value !== exclude);
-  return pool[Math.floor(Math.random() * pool.length)].value;
+const CAPTCHA_ERROR_MESSAGES = {
+  phone: "Пожалуйста, укажите правильный номер телефона.",
+  captcha: "Неверный выбор. Пожалуйста, попробуйте ещё раз.",
+  upstream: "Не удалось отправить заявку. Попробуйте позже или позвоните нам напрямую.",
+  "bad-request": "Не удалось отправить заявку. Попробуйте позже или позвоните нам напрямую.",
 };
 
-// "Перезвоните мне" form: phone + image captcha.
+// "Перезвоните мне" form: phone + server-verified image captcha
+// (worker/gfCallback.js), forwarded on success to tabilga.kg's Gravity Forms
+// form #1 (the same "ПЕРЕЗВОНИТЕ МНЕ" form/entries the live site uses).
 function CallbackForm({ productName }) {
   const [phone, setPhone] = useState("");
   const [captcha, setCaptcha] = useState("");
-  const [target, setTarget] = useState(() => randomIcon());
+  const [challenge, setChallenge] = useState(null);
+  const [challengeError, setChallengeError] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [sent, setSent] = useState(false);
 
-  const targetIcon = CAPTCHA_ICONS.find((icon) => icon.value === target);
+  // Guards against StrictMode's dev-only double effect invocation (mount →
+  // cleanup → mount again): both calls can resolve, in either order, so a
+  // request id — not AbortController timing — decides which response is
+  // still wanted; a response from a superseded call is simply dropped.
+  const requestIdRef = useRef(0);
 
-  const handleSubmit = (event) => {
+  const fetchChallenge = async () => {
+    const requestId = ++requestIdRef.current;
+    setChallengeError(false);
+    setChallenge(null);
+    try {
+      const result = await getCaptchaChallenge();
+      if (requestIdRef.current === requestId) setChallenge(result);
+    } catch {
+      if (requestIdRef.current === requestId) setChallengeError(true);
+    }
+  };
+
+  useEffect(() => {
+    fetchChallenge();
+  }, []);
+
+  // Only a challenge whose icon actually matches one we can render counts —
+  // anything else (including a malformed/incomplete response) is treated the
+  // same as "no challenge yet", so the form can't be used with a mismatched
+  // pick.
+  const targetIcon = challenge && CAPTCHA_ICONS.find((icon) => icon.value === challenge.icon);
+  const challengeReady = Boolean(targetIcon);
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
 
     if (!/^[0-9+()\-\s]{9,}$/.test(phone.trim())) {
-      setError("Пожалуйста, укажите правильный номер телефона.");
+      setError(CAPTCHA_ERROR_MESSAGES.phone);
       return;
     }
-    if (!captcha) {
+    if (!captcha || !challengeReady) {
       setError("Пожалуйста, подтвердите, что вы человек.");
       return;
     }
-    if (captcha !== target) {
-      setError("Неверный выбор. Пожалуйста, попробуйте ещё раз.");
-      setCaptcha("");
-      setTarget(randomIcon(target));
-      return;
-    }
 
-    // Phone and captcha are valid. Nothing is sent anywhere (check only).
+    setSubmitting(true);
     setError("");
+    try {
+      const result = await submitCallback({
+        phone: phone.trim(),
+        product: productName,
+        captcha,
+        token: challenge.token,
+      });
+
+      if (result.ok) {
+        setSent(true);
+        return;
+      }
+
+      setError(CAPTCHA_ERROR_MESSAGES[result.error] || CAPTCHA_ERROR_MESSAGES.upstream);
+      if (result.error === "captcha") {
+        setCaptcha("");
+        fetchChallenge();
+      }
+    } catch {
+      setError(CAPTCHA_ERROR_MESSAGES.upstream);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const closeSentModal = () => {
+    setSent(false);
+    setPhone("");
+    setCaptcha("");
+    fetchChallenge();
   };
 
   return (
-    <form className="ProductDetail-form" onSubmit={handleSubmit} noValidate>
-      <label className="ProductDetail-label" htmlFor="ProductDetail-phone">
-        Phone
-      </label>
-      <input
-        id="ProductDetail-phone"
-        className="ProductDetail-input"
-        type="tel"
-        name="phone"
-        placeholder="0505888880"
-        required
-        value={phone}
-        onChange={(event) => setPhone(event.target.value)}
-      />
-      <input type="hidden" name="product" value={productName} />
-
-      <fieldset className="ProductDetail-captcha">
-        <legend>
-          Пожалуйста, подтвердите, что вы человек, выбрав <span>{targetIcon.name}</span>.
-        </legend>
-        {CAPTCHA_ICONS.map((icon) => (
-          <label key={icon.value} className={captcha === icon.value ? "is-checked" : ""}>
-            <input
-              type="radio"
-              name="captcha"
-              value={icon.value}
-              aria-label={icon.label}
-              checked={captcha === icon.value}
-              onChange={() => {
-                setCaptcha(icon.value);
-                setError("");
-              }}
-            />
-            <svg width="50" height="50" viewBox={icon.viewBox} aria-hidden="true">
-              <path fill="currentColor" d={icon.path} />
-            </svg>
-          </label>
-        ))}
-      </fieldset>
-
-      {error && (
-        <p className="ProductDetail-form-message is-error" role="alert">
-          {error}
-        </p>
+    <>
+      {sent && (
+        <div className="CallbackModal-overlay" role="presentation" onClick={closeSentModal}>
+          <div
+            className="CallbackModal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="CallbackModal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button type="button" className="CallbackModal-close" onClick={closeSentModal} aria-label="Закрыть">
+              &times;
+            </button>
+            <h3 id="CallbackModal-title" className="CallbackModal-title">
+              ВАЖНО
+            </h3>
+            <p className="CallbackModal-body">
+              Ваша заявка принята! Наш представитель скоро с вами свяжется. Если звонка не будет в течение 2
+              часов, позвоните нам сами: 0505888880.
+            </p>
+          </div>
+        </div>
       )}
 
-      <button type="submit" className="ProductDetail-button">
-        Перезвоните мне
-      </button>
-    </form>
+      {/* translate="no": see the identical note on Kontakty.jsx's form. Tried
+          keying the individual dynamic text nodes instead (so this section
+          could stay translatable) — still crashed on the wrong-captcha path,
+          where several of them (error message, legend, button) update at
+          once and Chrome's translator can restructure *across* sibling
+          boundaries, not just within one element. Excluding the whole form
+          is the only version of this that's actually reliable; it stays in
+          Russian under auto-translate, same tradeoff as Kontakty.jsx. */}
+      <form className="ProductDetail-form notranslate" onSubmit={handleSubmit} noValidate translate="no">
+        <label className="ProductDetail-label" htmlFor="ProductDetail-phone">
+          Phone
+        </label>
+        <input
+          id="ProductDetail-phone"
+          className="ProductDetail-input"
+          type="tel"
+          name="phone"
+          placeholder="0505888880"
+          required
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+        />
+        <input type="hidden" name="product" value={productName} />
+
+        <fieldset className="ProductDetail-captcha">
+          {challengeError ? (
+            <legend>
+              Не удалось загрузить капчу.{" "}
+              <button type="button" className="ProductDetail-captcha-refresh" onClick={() => fetchChallenge()}>
+                Обновить
+              </button>
+            </legend>
+          ) : (
+            <legend>
+              Пожалуйста, подтвердите, что вы человек, выбрав{" "}
+              <span>{challengeReady ? targetIcon.name : "..."}</span>.
+            </legend>
+          )}
+          {CAPTCHA_ICONS.map((icon) => (
+            <label key={icon.value} className={captcha === icon.value ? "is-checked" : ""}>
+              <input
+                type="radio"
+                name="captcha"
+                value={icon.value}
+                aria-label={icon.label}
+                checked={captcha === icon.value}
+                disabled={!challengeReady}
+                onChange={() => {
+                  setCaptcha(icon.value);
+                  setError("");
+                }}
+              />
+              <svg width="50" height="50" viewBox={icon.viewBox} aria-hidden="true">
+                <path fill="currentColor" d={icon.path} />
+              </svg>
+            </label>
+          ))}
+        </fieldset>
+
+        {error && (
+          <p className="ProductDetail-form-message is-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button type="submit" className="ProductDetail-button" disabled={submitting || !challengeReady}>
+          {submitting ? "Отправка..." : "Перезвоните мне"}
+        </button>
+      </form>
+    </>
   );
 }
 

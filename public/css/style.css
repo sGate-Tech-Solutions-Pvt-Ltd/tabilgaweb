@@ -1214,6 +1214,67 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   color: #ea192a;
 }
 
+.CallbackModal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.CallbackModal {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  padding: 40px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+
+.CallbackModal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #2b4a73;
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.CallbackModal-title {
+  margin: 0 0 16px;
+  color: #3d6690;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.CallbackModal-body {
+  margin: 0;
+  color: #333;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.ProductDetail-captcha-refresh {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #2449ce;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .ProductDetail-button {
   display: block;
   width: 67%;

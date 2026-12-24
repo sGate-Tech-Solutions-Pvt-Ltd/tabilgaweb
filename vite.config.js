@@ -1,6 +1,69 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { issueCaptchaChallenge, submitCallback } from './worker/gfCallback.js'
+
+/*
+ * /callback-captcha and /callback-ajax → the "Call Me Back" form
+ * (src/cart/ProductDetails.jsx). Unlike the proxies below these aren't plain
+ * passthroughs — they run the actual captcha-issuing/verifying logic — so in
+ * production that's worker/index.js (the Cloudflare Worker), and here in dev
+ * it's this middleware, both sharing worker/gfCallback.js so the logic can't
+ * drift between the two.
+ */
+const DEV_CAPTCHA_SECRET = 'dev-only-insecure-secret-change-me'
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = ''
+    req.on('data', (chunk) => { data += chunk })
+    req.on('end', () => {
+      try {
+        resolve(data ? JSON.parse(data) : null)
+      } catch (err) {
+        reject(err)
+      }
+    })
+    req.on('error', reject)
+  })
+}
+
+function createCallbackMiddleware() {
+  return async (req, res, next) => {
+    if (req.url === '/callback-captcha' && req.method === 'GET') {
+      const challenge = await issueCaptchaChallenge(DEV_CAPTCHA_SECRET)
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify(challenge))
+      return
+    }
+
+    if (req.url === '/callback-ajax' && req.method === 'POST') {
+      let body = null
+      try {
+        body = await readJsonBody(req)
+      } catch {
+        body = null
+      }
+      const result = await submitCallback(DEV_CAPTCHA_SECRET, body)
+      res.statusCode = result.ok ? 200 : 400
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify(result))
+      return
+    }
+
+    next()
+  }
+}
+
+const callbackFormDevMiddleware = {
+  name: 'callback-form-dev-middleware',
+  configureServer(server) {
+    server.middlewares.use(createCallbackMiddleware())
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use(createCallbackMiddleware())
+  },
+}
 
 /*
  * /live-home → tabilga.kg's home page (HTML). The home page reads which
@@ -70,6 +133,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    callbackFormDevMiddleware,
   ],
   server: { proxy },
   preview: { proxy },
