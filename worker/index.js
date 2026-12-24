@@ -11,7 +11,16 @@
  * browser keeps tabilga.kg's WooCommerce session across calls to these routes.
  */
 
+import { issueCaptchaChallenge, submitCallback } from "./gfCallback.js";
+
 const STORE_API_PREFIX = "/store-api";
+
+// Anti-bot signing key for the "Call Me Back" captcha challenge. Set a real
+// one with `wrangler secret put CAPTCHA_SECRET` before shipping — this
+// fallback is fine for local `wrangler dev` but must not be relied on in
+// production (anyone who reads it can forge challenge answers).
+const DEV_CAPTCHA_SECRET = "dev-only-insecure-secret-change-me";
+const captchaSecret = (env) => env?.CAPTCHA_SECRET || DEV_CAPTCHA_SECRET;
 
 const FORWARD_REQUEST_HEADERS = [
   "content-type",
@@ -73,6 +82,17 @@ export default {
 
     if (url.pathname === "/checkout-ajax" && request.method === "POST") {
       return proxy(request, "https://www.tabilga.kg/?wc-ajax=checkout");
+    }
+
+    if (url.pathname === "/callback-captcha" && request.method === "GET") {
+      const challenge = await issueCaptchaChallenge(captchaSecret(env));
+      return Response.json(challenge);
+    }
+
+    if (url.pathname === "/callback-ajax" && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      const result = await submitCallback(captchaSecret(env), body);
+      return Response.json(result, { status: result.ok ? 200 : 400 });
     }
 
     if (url.pathname === STORE_API_PREFIX || url.pathname.startsWith(`${STORE_API_PREFIX}/`)) {
