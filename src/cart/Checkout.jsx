@@ -103,33 +103,41 @@ function Checkout() {
     // Same title, notice and order-overview fields as tabilga.kg's own
     // WooCommerce order-received page.
     return (
-      <section className="checkout">
-        <div className="container">
-          <div className="checkout-inner py-10">
-            <h1 className="checkout-title">Заказ принят</h1>
-            <p className="mt-4 text-lg">Спасибо. Ваш заказ был принят.</p>
+     <section className="bookedMain">
+          <div className="container">
+            <div className="grid grid-cols-12">
+              <div className="col-span-12    col-start-0 lg:col-span-6    lg:col-start-4">
+                <h1 className="booktitle">Заказ принят</h1>
+                <div className="bookorder">
+                  <figure>
+                    <img src={SuccessCheck} alt="" />
+                  </figure>
 
-            <ul className="mt-4 space-y-1">
-              <li>
-                Номер заказа:&nbsp;<strong>{order.orderId}</strong>
-              </li>
-              <li>
-                Дата:&nbsp;<strong>{formatOrderDate(order.date)}</strong>
-              </li>
-              <li>
-                Итого:&nbsp;<strong>{formatPrice(order.total)}</strong>
-              </li>
-              <li>
-                Метод оплаты:&nbsp;<strong>Offline Payment</strong>
-              </li>
-            </ul>
+                  <p className="booktitlesub">Спасибо. Ваш заказ был принят.</p>
 
-            <p className="mt-6">
-              <Link to="/">Вернуться на главную</Link>
-            </p>
+                  <ul className="mt-4 space-y-1">
+                    <li>
+                      Номер заказа:&nbsp;<strong>{order.orderId}</strong>
+                    </li>
+                    <li>
+                      Дата:&nbsp;<strong>{formatOrderDate(order.date)}</strong>
+                    </li>
+                    <li>
+                      Итого:&nbsp;<strong>{formatPrice(order.total)}</strong>
+                    </li>
+                    <li>
+                      Метод оплаты:&nbsp;<strong>Offline Payment</strong>
+                    </li>
+                  </ul>
+                </div>
+
+                <p className="backmain">
+                  <Link to="/">Вернуться на главную</Link>
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
     );
   }
 
