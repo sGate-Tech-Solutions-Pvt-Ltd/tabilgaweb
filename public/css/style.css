@@ -4965,7 +4965,7 @@ img.emoji {
   align-items: center;
 }
 .loaderbox figure {
-  background: #e31e24;
+  background: #484848;
   border-radius: 50%;
   height: 58px;
   width: 58px;
@@ -4975,9 +4975,89 @@ img.emoji {
   overflow: hidden;
 }
 .loaderbox figure img {
-  max-width: 52px;
+  max-width: 52px;;filter: grayscale(2);
 }
 .loaderbox p {
 	font-size: 15px;
 	margin: 0px 0 0;
+}
+
+
+
+
+
+.loaderpage {
+
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.loaderbox figure {
+  background: #484848;
+  border-radius: 50%;
+  height: 58px;
+  width: 58px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+.loaderbox figure img {
+  max-width: 52px;filter: grayscale(2);
+}
+.loaderbox p {
+	font-size: 15px;
+	margin: 0px 0 0;
+}
+
+.bookedMain {
+	padding: 60px 0;
+}
+
+.bookorder {
+	padding: 30px;
+	background: #f4f6ff;
+	border-radius: 20px;
+	text-align: center;
+}
+
+.booktitle {
+	font-size: 28px;
+	margin: 0 0 22px;
+	font-weight: 600;
+	color: #3c4050;
+}
+.bookorder .booktitlesub {
+	font-size: 22px;
+	color: #269510;
+	/* background: #e4eee2; */
+	border-radius: 40px;
+	padding: 1px 10px;
+	margin: 12px 0 0;
+}
+.bookorder figure img {
+  max-width: 72px;
+}
+.bookorder figure {
+  margin: 0 auto;
+  display: flex;
+  justify-content: center;
+}
+
+
+.bookorder ul li {
+  font-size: 17px;
+}
+.bookorder ul {
+  text-align: left;
+  max-width: 330px;
+  margin: 0 auto;
+  padding: 20px 0 0;
+}
+.backmain {
+  margin: 12px 0;
+}
+.backmain a {
+  font-size: 17px;
 }
