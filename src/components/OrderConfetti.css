@@ -1,0 +1,77 @@
+.orderConfetti {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: orderConfetti-fade 2s linear both;
+}
+
+/* Keeps the order details painted above the confetti. */
+.bookedMain {
+  position: relative;
+  z-index: 0;
+}
+
+.orderConfetti-piece {
+  position: absolute;
+  top: -5%;
+  animation: orderConfetti-fall 4s linear infinite;
+}
+
+.orderConfetti-rotate {
+  width: 100%;
+  height: 100%;
+  animation: orderConfetti-rotate 1s ease-in-out infinite both;
+}
+
+.orderConfetti-askew {
+  width: 100%;
+  height: 100%;
+  animation: orderConfetti-drift 1s ease-in-out infinite alternate both;
+}
+
+@keyframes orderConfetti-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes orderConfetti-fall {
+  from {
+    transform: translate3d(0, 0, 0);
+    opacity: var(--confetti-opacity, 1);
+  }
+  to {
+    transform: translate3d(20vw, 110vh, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes orderConfetti-rotate {
+  from {
+    transform: rotateX(0);
+  }
+  to {
+    transform: rotateX(360deg);
+  }
+}
+
+@keyframes orderConfetti-drift {
+  from {
+    transform: skewY(10deg) translate3d(-250%, 0, 0);
+  }
+  to {
+    transform: skewY(-10deg) translate3d(250%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orderConfetti {
+    display: none;
+  }
+}

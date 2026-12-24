@@ -8,6 +8,7 @@ import {
   syncCartToStore,
 } from "../api/checkout.js";
 import { fromMinor } from "../api/woocommerce.js";
+import OrderConfetti from "../components/OrderConfetti.jsx";
 
 import SuccessCheck from "../../public/images/SuccessCheck.gif";
 
@@ -119,6 +120,7 @@ function Checkout() {
     // WooCommerce order-received page.
     return (
       <>
+        <OrderConfetti />
         <section className="bookedMain">
           <div className="container">
             <div className="grid grid-cols-12">
@@ -129,7 +131,7 @@ function Checkout() {
                     <img src={SuccessCheck} alt="" />
                   </figure>
 
-                  <p className="booktitlesub">Спасибо. Ваш заказ был принят.</p>
+                  <p className="booktitlesub"><i class="far fa-smile"></i>Спасибо. Ваш заказ был принят.</p>
 
                   <ul className="mt-4 space-y-1">
                     <li>
@@ -160,6 +162,8 @@ function Checkout() {
 
   return (
     <>
+
+
       <section className="pagecrumbsMain">
         <div className="container">
           <nav className="ProductDetail-pagecrumbs" aria-label="breadcrumbs">
