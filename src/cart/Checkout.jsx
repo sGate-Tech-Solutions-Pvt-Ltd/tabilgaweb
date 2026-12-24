@@ -1,10 +1,137 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { formatPrice, useCart } from "./CartContext.jsx";
+import { applyCoupon, removeCoupon, submitCheckout, syncCartToStore } from "../api/checkout.js";
+import { fromMinor } from "../api/woocommerce.js";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Same DD/MM/YYYY format as the live order-received page.
+function formatOrderDate(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+function validate(form) {
+  const errors = {};
+  if (!form.firstName.trim()) errors.firstName = "Это обязательное поле.";
+  if (!form.lastName.trim()) errors.lastName = "Это обязательное поле.";
+  if (!form.phone.trim()) errors.phone = "Это обязательное поле.";
+  if (!form.note.trim()) errors.note = "Это обязательное поле.";
+  if (form.email.trim() && !EMAIL_PATTERN.test(form.email.trim())) {
+    errors.email = "Введите корректный e-mail.";
+  }
+  return errors;
+}
 
 function Checkout() {
   const [couponOpen, setCouponOpen] = useState(false);
-  const { items, subtotal } = useCart();
+  const { items, subtotal, clearCart } = useCart();
+
+  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", note: "" });
+  const [errors, setErrors] = useState({});
+  const [status, setStatus] = useState("idle"); // idle | submitting | done | error
+  const [serverError, setServerError] = useState("");
+  const [order, setOrder] = useState(null);
+
+  const [couponCode, setCouponCode] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponError, setCouponError] = useState("");
+  const [cart, setCart] = useState(null); // last Store API cart: coupons + totals
+
+  const handleChange = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }));
+  };
+
+  const handleApplyCoupon = async (event) => {
+    event.preventDefault();
+    if (!couponCode.trim()) return;
+
+    setCouponBusy(true);
+    setCouponError("");
+    try {
+      await syncCartToStore(items);
+      const nextCart = await applyCoupon(couponCode.trim());
+      setCart(nextCart);
+      setCouponCode("");
+    } catch (error) {
+      setCouponError(error.message || "Не удалось применить купон.");
+    } finally {
+      setCouponBusy(false);
+    }
+  };
+
+  const handleRemoveCoupon = async (code) => {
+    setCouponBusy(true);
+    try {
+      setCart(await removeCoupon(code));
+    } finally {
+      setCouponBusy(false);
+    }
+  };
+
+  const discount = cart?.totals
+    ? fromMinor(cart.totals.total_discount, cart.totals.currency_minor_unit)
+    : 0;
+  const total = subtotal - discount;
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (items.length === 0) return;
+
+    const nextErrors = validate(form);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setStatus("submitting");
+    setServerError("");
+    try {
+      await syncCartToStore(items);
+      const result = await submitCheckout(form);
+      // subtotal resets to 0 once clearCart() runs, so capture it (with any
+      // coupon discount applied) for the confirmation view first.
+      setOrder({ ...result, total, date: new Date() });
+      clearCart();
+      setStatus("done");
+    } catch (error) {
+      setServerError(error.message || "Не удалось оформить заказ. Попробуйте ещё раз.");
+      setStatus("error");
+    }
+  };
+
+  if (status === "done") {
+    // Same title, notice and order-overview fields as tabilga.kg's own
+    // WooCommerce order-received page.
+    return (
+      <section className="checkout">
+        <div className="container">
+          <div className="checkout-inner py-10">
+            <h1 className="checkout-title">Заказ принят</h1>
+            <p className="mt-4 text-lg">Спасибо. Ваш заказ был принят.</p>
+
+            <ul className="mt-4 space-y-1">
+              <li>
+                Номер заказа:&nbsp;<strong>{order.orderId}</strong>
+              </li>
+              <li>
+                Дата:&nbsp;<strong>{formatOrderDate(order.date)}</strong>
+              </li>
+              <li>
+                Итого:&nbsp;<strong>{formatPrice(order.total)}</strong>
+              </li>
+              <li>
+                Метод оплаты:&nbsp;<strong>Offline Payment</strong>
+              </li>
+            </ul>
+
+            <p className="mt-6">
+              <Link to="/">Вернуться на главную</Link>
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -43,28 +170,52 @@ function Checkout() {
             </p>
 
             {couponOpen && (
-              <form
-                className="checkout-coupon"
-                onSubmit={(event) => event.preventDefault()}
-              >
+              <form className="checkout-coupon" onSubmit={handleApplyCoupon}>
                 <p>Если у вас есть код купона, укажите его ниже.</p>
                 <div className="grid grid-cols-12 gap-x-4 gap-y-3">
                   <div className="col-span-12 md:col-span-6">
-                    <input type="text" placeholder="Код купона" aria-label="Код купона" />
+                    <input
+                      type="text"
+                      placeholder="Код купона"
+                      aria-label="Код купона"
+                      value={couponCode}
+                      onChange={(event) => setCouponCode(event.target.value)}
+                    />
                   </div>
                   <div className="col-span-12 md:col-span-6">
-                    <button type="submit" className="checkout-coupon-button">
-                      Применить купон
+                    <button type="submit" className="checkout-coupon-button" disabled={couponBusy}>
+                      {couponBusy ? "Применение..." : "Применить купон"}
                     </button>
                   </div>
                 </div>
+                {couponError && <p className="text-red-600 text-sm mt-2">{couponError}</p>}
               </form>
             )}
 
+            {cart?.coupons?.length > 0 && (
+              <ul className="checkout-applied-coupons">
+                {cart.coupons.map((coupon) => (
+                  <li key={coupon.code}>
+                    Купон «{coupon.code}» применён.{" "}
+                    <button
+                      type="button"
+                      className="text-red-600 font-semibold underline disabled:opacity-50"
+                      onClick={() => handleRemoveCoupon(coupon.code)}
+                      disabled={couponBusy}
+                    >
+                      Удалить
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
             <form
-              className="checkout-form"
-              onSubmit={(event) => event.preventDefault()}
+              className={`checkout-form${status === "submitting" ? " is-submitting" : ""}`}
+              onSubmit={handleSubmit}
+              noValidate
             >
+              <fieldset disabled={status === "submitting"} className="contents">
               <div className="grid grid-cols-12">
                 <div className="col-span-12">
                   <h3 className="checkout-heading">Детали оплаты</h3>
@@ -73,28 +224,32 @@ function Checkout() {
                     <label>
                       Имя&nbsp;<abbr title="обязательно">*</abbr>
                     </label>
-                    <input type="text" />
+                    <input type="text" value={form.firstName} onChange={handleChange("firstName")} />
+                    {errors.firstName && <p className="text-red-600 text-sm mt-1">{errors.firstName}</p>}
                   </div>
 
                   <div className="checkout-field">
                     <label>
                       Фамилия&nbsp;<abbr title="обязательно">*</abbr>
                     </label>
-                    <input type="text" />
+                    <input type="text" value={form.lastName} onChange={handleChange("lastName")} />
+                    {errors.lastName && <p className="text-red-600 text-sm mt-1">{errors.lastName}</p>}
                   </div>
 
                   <div className="checkout-field">
                     <label>
                       E-mail&nbsp;<span>(необязательно)</span>
                     </label>
-                    <input type="email" />
+                    <input type="email" value={form.email} onChange={handleChange("email")} />
+                    {errors.email && <p className="text-red-600 text-sm mt-1">{errors.email}</p>}
                   </div>
 
                   <div className="checkout-field">
                     <label>
                       Телефон&nbsp;<abbr title="обязательно">*</abbr>
                     </label>
-                    <input type="tel" />
+                    <input type="tel" value={form.phone} onChange={handleChange("phone")} />
+                    {errors.phone && <p className="text-red-600 text-sm mt-1">{errors.phone}</p>}
                   </div>
                 </div>
 
@@ -105,7 +260,12 @@ function Checkout() {
                     <label>
                       Заметки&nbsp;<abbr title="обязательно">*</abbr>
                     </label>
-                    <textarea placeholder="Notes about your order, e.g. special notes for delivery."></textarea>
+                    <textarea
+                      placeholder="Notes about your order, e.g. special notes for delivery."
+                      value={form.note}
+                      onChange={handleChange("note")}
+                    ></textarea>
+                    {errors.note && <p className="text-red-600 text-sm mt-1">{errors.note}</p>}
                   </div>
                 </div>
               </div>
@@ -146,21 +306,32 @@ function Checkout() {
                       <span className="checkout-amount">{formatPrice(subtotal)}</span>
                     </td>
                   </tr>
+                  {discount > 0 && (
+                    <tr className="checkout-table-discount">
+                      <th>Скидка по купону</th>
+                      <td>
+                        <span className="checkout-amount">-{formatPrice(discount)}</span>
+                      </td>
+                    </tr>
+                  )}
                   <tr className="checkout-table-grand">
                     <th>Итого</th>
                     <td>
-                      <strong className="checkout-amount">{formatPrice(subtotal)}</strong>
+                      <strong className="checkout-amount">{formatPrice(total)}</strong>
                     </td>
                   </tr>
                 </tfoot>
               </table>
 
+              {status === "error" && <p className="text-red-600 mb-3">{serverError}</p>}
+
               <div className="checkout-place-order">
-                <button type="submit" className="checkout-button">
-                  <i className="fas fa-check" aria-hidden="true"></i>
-                  Подтвердить заказ
+                <button type="submit" className="checkout-button" disabled={items.length === 0}>
+                  <i className={status === "submitting" ? "fas fa-spinner fa-spin" : "fas fa-check"} aria-hidden="true"></i>
+                  {status === "submitting" ? "Оформление заказа..." : "Подтвердить заказ"}
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
         </div>
