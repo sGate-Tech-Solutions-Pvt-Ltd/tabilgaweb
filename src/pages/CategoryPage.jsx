@@ -24,7 +24,6 @@ import {
   CATEGORY_PLACEHOLDER,
   HIDE_SUBCATEGORIES,
   SUBCATEGORY_ORDER,
-  shopParentFor,
 } from "../api/catalogConfig.js";
 import { loadSidebarFilters } from "../api/sidebarFilters.js";
 import { getPostBySlug, getPostCategories, productExists } from "../api/wordpress.js";
@@ -36,26 +35,14 @@ const SORTS = {
   date: { orderby: "date", order: "desc", label: "Свежие объявления" },
   price: { orderby: "price", order: "asc", label: "По цене (сначала дешевле)" },
   "price-desc": { orderby: "price", order: "desc", label: "По цене (сначала дорогие)" },
-  popularity: { orderby: "popularity", order: "desc", label: "По популярности" },
 };
 
 // position in a hand-set order; ids not in it go last
 const rank = (order, id) => (order.includes(id) ? order.indexOf(id) : order.length);
 
-// Latin names first, then Cyrillic; numbers in natural order
-const byName = (a, b) =>
-  decodeHtml(a.name).localeCompare(decodeHtml(b.name), "en", { numeric: true });
-
 /* ---------- data: filters for one category ---------- */
 
-const STOCK_LABELS = {
-  instock: "В наличии",
-  outofstock: "Нет в наличии",
-  onbackorder: "Под заказ",
-};
-
-// Sidebar filters, stock counts and price range for this category (or tag);
-// see loadSidebarFilters.
+// Sidebar filters + price range for this category (or tag); see loadSidebarFilters.
 function useCategoryFilters(category, tag) {
   const categoryId = category?.id;
   const tagId = tag?.id;
@@ -63,11 +50,7 @@ function useCategoryFilters(category, tag) {
 
   const { data, loading } = useApi(
     async (signal) => {
-      const {
-        groups,
-        priceRange: range,
-        stockStatusCounts,
-      } = await loadSidebarFilters({ categoryId, tagId }, signal);
+      const { groups, priceRange: range } = await loadSidebarFilters({ categoryId, tagId }, signal);
       const unit = range?.currency_minor_unit ?? 2;
       const price = range
         ? {
@@ -78,11 +61,7 @@ function useCategoryFilters(category, tag) {
           }
         : null;
 
-      const stock = stockStatusCounts
-        .map((s) => ({ status: s.status, count: Number(s.count) }))
-        .filter((s) => s.count > 0);
-
-      return { groups, price, stock };
+      return { groups, price };
     },
     key,
   );
@@ -90,7 +69,6 @@ function useCategoryFilters(category, tag) {
   return {
     groups: data?.groups ?? [],
     price: data?.price ?? null,
-    stock: data?.stock ?? [],
     loading,
   };
 }
@@ -195,12 +173,6 @@ function Pagination({ page, totalPages, onChange }) {
 
   return (
     <nav className="Refrigerators-pagination" aria-label="Pagination">
-      {page > 1 && (
-        <button type="button" className="Refrigerators-page is-next" onClick={() => onChange(page - 1)}>
-          <i className="fas fa-angle-left"></i>
-          Prev
-        </button>
-      )}
       {pages.map((p, i) =>
         p === "…" ? (
           <span key={`dots-${i}`} className="Refrigerators-page is-dots">…</span>
@@ -255,7 +227,6 @@ function CategoryView({ categoryId, tagId }) {
   const {
     groups,
     price,
-    stock,
     loading: filtersLoading,
   } = useCategoryFilters(category, tag);
 
@@ -273,12 +244,7 @@ function CategoryView({ categoryId, tagId }) {
         .filter((c) => c.count > 0)
         .sort((a, b) => (order ? rank(order, a.id) - rank(order, b.id) : 0));
 
-  // shop list in the sidebar ("Магазины")
-  const shops = category
-    ? categoryChildren(categories, shopParentFor(categories, category)).sort(byName)
-    : [];
-
-  const [closed, setClosed] = useState({ shops: true });
+  const [closed, setClosed] = useState({});
   const [sort, setSort] = useState("date");
 
   // page lives in the URL (?page=2) so links and the back button keep it
@@ -294,8 +260,7 @@ function CategoryView({ categoryId, tagId }) {
   // Draft = what the sidebar shows; applied = what the product request uses ("Фильтр" button).
   const [draftTerms, setDraftTerms] = useState({}); // { taxonomy: Set(termId) }
   const [draftPrice, setDraftPrice] = useState(null); // [min, max] in сом
-  const [draftStock, setDraftStock] = useState(new Set()); // "instock", ...
-  const [applied, setApplied] = useState({ terms: {}, price: null, stock: [] });
+  const [applied, setApplied] = useState({ terms: {}, price: null });
 
   useEffect(() => {
     if (price) setDraftPrice([price.min, price.max]);
@@ -314,7 +279,6 @@ function CategoryView({ categoryId, tagId }) {
     attributes: Object.entries(applied.terms)
       .filter(([, ids]) => ids.length > 0)
       .map(([attribute, ids]) => ({ attribute, term_id: ids, operator: "in" })),
-    stock_status: applied.stock, // e.g. ["instock"]
   };
   const productsKey = JSON.stringify(productParams);
   const { data, loading, error } = useApi(
@@ -339,20 +303,8 @@ function CategoryView({ categoryId, tagId }) {
     );
     const priceChanged =
       draftPrice && price && (draftPrice[0] > price.min || draftPrice[1] < price.max);
-    setApplied({
-      terms,
-      price: priceChanged ? draftPrice : null,
-      stock: [...draftStock],
-    });
+    setApplied({ terms, price: priceChanged ? draftPrice : null });
     setPage(1);
-  };
-
-  const toggleStock = (status) => {
-    setDraftStock((current) => {
-      const set = new Set(current);
-      set.has(status) ? set.delete(status) : set.add(status);
-      return set;
-    });
   };
 
   const changePage = (p) => {
@@ -500,25 +452,6 @@ function CategoryView({ categoryId, tagId }) {
                     </FilterGroup>
                   )}
 
-                  {stock.length > 0 && (
-                    <FilterGroup id="stock" title="Наличие" closed={closed.stock} onToggle={toggleGroup}>
-                      <ul className="Refrigerators-filter-list">
-                        {stock.map((s) => (
-                          <li key={s.status}>
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={draftStock.has(s.status)}
-                                onChange={() => toggleStock(s.status)}
-                              />
-                              <span>{STOCK_LABELS[s.status] ?? s.status} ({s.count})</span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                    </FilterGroup>
-                  )}
-
                   {filtersLoading && <p className="homeStatus">Загрузка фильтров...</p>}
 
                   {groups.map(({ attribute, label, terms }) => (
@@ -538,27 +471,13 @@ function CategoryView({ categoryId, tagId }) {
                                 checked={draftTerms[attribute.taxonomy]?.has(term.id) ?? false}
                                 onChange={() => toggleTerm(attribute.taxonomy, term.id)}
                               />
-                              <span>{decodeHtml(term.name)} ({term.count})</span>
+                              <span>{decodeHtml(term.name)}</span>
                             </label>
                           </li>
                         ))}
                       </ul>
                     </FilterGroup>
                   ))}
-
-                  {shops.length > 0 && (
-                    <FilterGroup id="shops" title="Магазины" closed={closed.shops} onToggle={toggleGroup}>
-                      <ul className="Refrigerators-filter-list">
-                        {shops.map((shop) => (
-                          <li key={shop.id}>
-                            <Link to={categoryLink(shop)}>
-                              {decodeHtml(shop.name)} ({shop.count})
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </FilterGroup>
-                  )}
 
                   <button type="submit" className="Refrigerators-filter-button">Фильтр</button>
                 </form>
@@ -572,8 +491,8 @@ function CategoryView({ categoryId, tagId }) {
 }
 
 /*
- * /category/:id → /products?category=ID
- * /tag/:id      → /products?tag=ID   (type="tag")
+ * /category/:id    → /products?category=ID
+ * /product-tag/:id → /products?tag=ID   (type="tag")
  * Or pass `id` directly, e.g. <CategoryPage id={52} />.
  * Keyed by id so all filter/page state resets when switching.
  */

@@ -1,10 +1,45 @@
 import { Link } from "react-router";
+import DOMPurify from "dompurify";
+import { getPageBySlug } from "../api/wp.js";
+import { useApi } from "../api/woocommerce.js";
+
+// WordPress page "О компании" (id 11) on tabilga.kg. Its content is edited in
+// WP (Elementor), so the image, title and text are loaded live from the API and
+// shown in this page's own layout/classes — same as tabilga.kg/о-компании/.
+const ABOUT_SLUG = "о-компании";
+
+function parseAbout(html) {
+  const doc = new DOMParser().parseFromString(DOMPurify.sanitize(html), "text/html");
+  const img = doc.querySelector(".elementor-widget-image img") || doc.querySelector("img");
+  const title = doc.querySelector(".elementor-heading-title");
+  const texts = [...doc.querySelectorAll(".elementor-text-editor")]
+    .map((el) => el.innerHTML.trim())
+    .filter(Boolean);
+
+  return {
+    image: img
+      ? {
+          src: img.getAttribute("src"),
+          srcSet: img.getAttribute("srcset") || undefined,
+          sizes: img.getAttribute("sizes") || undefined,
+          alt: img.getAttribute("alt") || "",
+          width: img.getAttribute("width") || undefined,
+          height: img.getAttribute("height") || undefined,
+        }
+      : null,
+    titleHtml: title ? title.innerHTML : "",
+    textHtml: texts.join(""),
+  };
+}
 
 function AboutCompany() {
+  const { data: page, loading, error } = useApi(() => getPageBySlug(ABOUT_SLUG), `page:${ABOUT_SLUG}`);
+  const about = page ? parseAbout(page.content.rendered) : null;
+
   return (
 
     <>
-         
+
  <section className="pagecrumbsMain">
         <div className="container">
           <nav className="ProductDetail-pagecrumbs" aria-label="breadcrumbs">
@@ -17,37 +52,43 @@ function AboutCompany() {
                 <Link to="/AboutCompany" title="О компании" aria-current="page">О компании</Link>
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
-             
+
             </ol>
           </nav>
         </div>
       </section>
- 
+
     <section className="aboutPage">
       <div className="container">
+        {loading && <p>Загрузка...</p>}
+        {error && <p>Не удалось загрузить страницу.</p>}
+        {about && (
         <div className="grid grid-cols-1 md:grid-cols-[51.2%_48.8%] items-center">
           <div className="aboutPage-media">
-            <img
-              src="https://www.tabilga.kg/wp-content/uploads/2026/06/ChatGPT-Image-9-мар.-2026-г.-16_16_37-1024x683.png"
-              alt="TC Tabylga"
-              width="1024"
-              height="683"
-              loading="lazy"
-            />
+            {about.image && (
+              <img
+                src={about.image.src}
+                srcSet={about.image.srcSet}
+                sizes={about.image.sizes}
+                alt={about.image.alt}
+                width={about.image.width}
+                height={about.image.height}
+                loading="lazy"
+              />
+            )}
           </div>
 
           <div className="aboutPage-info">
-            <h1 className="aboutPage-title">TABYLGA</h1>
-            <div className="aboutPage-text">
-              <p>
-                Trade complex "Tabylga" accommodates 500 boutiques of various goods for its customers. For the convenience of shopping there are two car parks, Namazkan, Halal-cafe, beauty salons, coffee shops, as well as delivery of all goods to your address.
-              </p>
-              <p>© KAAR LLC, KAAR LLC, 2019-2026</p>
-            </div>
+            <h1
+              className="aboutPage-title"
+              dangerouslySetInnerHTML={{ __html: about.titleHtml || DOMPurify.sanitize(page.title.rendered) }}
+            />
+            <div className="aboutPage-text" dangerouslySetInnerHTML={{ __html: about.textHtml }} />
           </div>
         </div>
+        )}
       </div>
-    </section> 
+    </section>
       </>
   );
 }

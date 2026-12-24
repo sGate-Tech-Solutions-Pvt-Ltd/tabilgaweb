@@ -11,7 +11,7 @@ import { HIDDEN_FILTERS, SIDEBAR_FILTERS, attributeFamily } from "./catalogConfi
  *    types have products here (all ~100 attributes in one URL → 414)
  * 2. term lists only for those types, to put names on the counted term ids
  *
- * → { groups: [{ attribute, label, terms: [{ id, name, slug, count }] }], priceRange, stockStatusCounts }
+ * → { groups: [{ attribute, label, terms: [{ id, name, slug, count }] }], priceRange }
  */
 export async function loadSidebarFilters({ categoryId, tagId }, signal) {
   const attributes = new Map((await getAttributes()).map((a) => [a.taxonomy, a]));
@@ -29,7 +29,7 @@ export async function loadSidebarFilters({ categoryId, tagId }, signal) {
 
   const scope = { category: categoryId, tag: tagId };
   const [collection, ...familyCounts] = await Promise.all([
-    getCollectionData({ ...scope, withPrice: true, withStock: true }, signal),
+    getCollectionData({ ...scope, withPrice: true }, signal),
     ...families.map((f) =>
       getCollectionData({ ...scope, taxonomies: f.filters.map(([taxonomy]) => taxonomy) }, signal),
     ),
@@ -59,9 +59,5 @@ export async function loadSidebarFilters({ categoryId, tagId }, signal) {
     }),
   );
 
-  return {
-    groups: groupLists.flat(),
-    priceRange: collection.price_range,
-    stockStatusCounts: collection.stock_status_counts ?? [],
-  };
+  return { groups: groupLists.flat(), priceRange: collection.price_range };
 }

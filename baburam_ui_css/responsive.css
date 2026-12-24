@@ -1,0 +1,668 @@
+@media (max-width: 1199px) {
+  /* Home: product categories */
+  .homeProduct-title {
+    font-size: 20px;
+  }
+
+  /* Home: guarantee icons */
+  .gauranteeicon-item {
+    gap: 10px;
+  }
+
+  .gauranteeicon-text {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .header-top {
+    padding-top: 16px;
+  }
+
+  .header-logo {
+    margin-top: 0;
+  }
+
+  .header-user {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    max-width: none;
+  }
+
+  .header-auth {
+    gap: 8px;
+    padding-top: 0;
+  }
+
+  .header-login {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .header-auth-divider {
+    margin: 0;
+    padding: 0;
+  }
+
+  .header-bottom {
+    margin-top: 16px;
+  }
+
+  .header-catalog {
+    width: auto;
+  }
+
+  .header-catalog-button {
+    gap: 5px;
+    background: #e31e24;
+    color: #fff;
+  }
+
+  .header-menu ul {
+    justify-content: flex-end;
+  }
+
+  /* Home: product categories */
+  .homeProduct-item img {
+    margin-bottom: 15px;
+  }
+
+  .homeProduct-title {
+    font-size: 15px;
+  }
+
+  /* Home: best sellers */
+  .hsmallP-image {
+    width: 90px;
+  }
+
+  .hsmallP-content {
+    padding: 0 0 0 12px;
+  }
+
+  /* Product detail */
+  .ProductDetail-card {
+    padding: 20px;
+  }
+
+  .ProductDetail-info {
+    margin-top: 30px;
+    padding-left: 0;
+  }
+
+  .ProductDetail-tabs span {
+    font-size: 14px;
+    line-height: 14px;
+  }
+
+  .ProductDetail-description {
+    padding-top: 20px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Header */
+  .header-container,
+  .footer-container {
+    padding: 0 10px;
+  }
+
+  .header-top {
+    padding-top: 5px;
+  }
+
+  .header-top .grid {
+    row-gap: 0;
+  }
+
+  .header-mobile-phones {
+    display: block;
+    font-size: 18px;
+    line-height: 33px;
+    text-align: center;
+  }
+
+  .header-mobile-phones p {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin: 0;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .header-mobile-phones i {
+    font-size: 15px;
+  }
+.Login {
+	padding: 10px 0;
+}
+  .header-logo {
+    max-width: 410px;
+    margin: 7px auto ;
+  }
+
+  .header-phones {
+    display: none;
+  }
+
+  .header-bottom {
+    margin-top: 25px;
+    padding-bottom: 3px;
+  }
+
+  .header-menu ul {
+    justify-content: center;
+    max-width: 300px;
+    min-height: 0;
+    margin: 0 auto;
+    gap: 12px 22px;
+    font-size: 16px;
+  }
+
+  .header .header-lottery {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: 41px;
+    border-radius: 4px;
+    background: #ffe600;
+    color: #000;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .header-catalog {
+    flex: 1;
+    max-width: none;
+  }
+
+  .header-catalog-button {
+    border-radius: 4px;
+  }
+
+  .header-catalog-list {
+    right: 0;
+    left: auto;
+    min-width: 280px;
+  }
+
+  /* Footer */
+  .footer-top {
+    padding: 24px 0 16px;
+  }
+
+  .footer-info {
+    max-width: none;
+  }
+
+  .footer-map {
+    margin-top: 0;
+  }
+
+  .footer-bottom {
+    padding: 12px 0 16px;
+  }
+
+  .footer-mobile-email,
+  .footer-mobile-login {
+    display: block;
+    font-size: 16px;
+  }
+
+  .footer-mobile-email {
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+
+  .footer-mobile-login {
+    margin-top: 18px;
+    font-size: 18px;
+  }
+
+  .footer-mobile-email a,
+  .footer-mobile-login a {
+    color: #a1a8b2;
+  }
+
+  .footer-mobile-email i,
+  .footer-mobile-login i {
+    margin-right: 6px;
+  }
+
+  .footer-payments img {
+    margin: 0;
+  }
+
+  /* Leaves room so the fixed call button never covers the copyright */
+  .footer-strip {
+    height: 70px;
+  }
+
+  .footer .footer-call {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 50%;
+    height: 60px;
+    border: 5px solid #00ad64;
+    border-radius: 10px;
+    background: #fff;
+    color: #00ad64;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .footer-call i {
+    font-size: 16px;
+  }
+
+  /* Home: product categories */
+  .homeProduct-container {
+    padding: 0 10px;
+  }
+
+  .homeProduct-item img {
+    margin-bottom: 9px;
+  }
+
+  .homeProduct-title {
+    font-size: 12px;
+    line-height: 14px;
+  }
+
+  /* Home: new products */
+  .hProductinn {
+    margin: 0 -5px;
+  }
+
+  .hProduct-item {
+    padding-bottom: 14px;
+  }
+
+  .hProduct-image {
+    margin-top: 37px;
+  }
+
+  .hProduct-badge {
+    top: -47px;
+  }
+
+  /* Home: best sellers */
+  .hsmallP-item + .hsmallP-item {
+    margin-top: 20px;
+  }
+
+  .hsmallP-image {
+    width: 100px;
+  }
+
+  .hsmallP-content {
+    padding: 3px 10px 10px 20px;
+  }
+
+  /* Home: guarantee icons */
+  .gauranteeicon-container {
+    padding: 0 10px;
+  }
+
+  .gauranteeicon-item {
+    flex-direction: column;
+    gap: 26px;
+    padding: 15px 0;
+    text-align: center;
+  }
+
+  .gauranteeicon-text {
+    font-size: 15px;
+  }
+
+  /* Product detail */
+  .ProductDetail {
+    padding-top: 0;
+  }
+
+  .ProductDetail-card {
+    padding: 3px 10px;
+  }
+
+  .ProductDetail-input {
+    height: 48px;
+    line-height: 36px;
+  }
+
+  .ProductDetail-button {
+    margin-bottom: 16px;
+    padding: 12px 20px;
+    font-size: 18px;
+    line-height: 36px;
+  }
+
+  .ProductDetail-meta {
+    margin-top: 15px;
+  }
+
+  .ProductDetail-tabs li {
+    padding-right: 0;
+  }
+
+  .ProductDetail-tabs span {
+    padding: 0 7px 11px;
+    font-size: 11px;
+    line-height: 11px;
+  }
+}
+
+/* Product detail: sticky buy bar */
+@media (max-width: 767px) {
+.header-user {
+	padding: 6px 9px;
+	background: #1639b8;
+	margin: 10px 0 0;
+	border-radius: 8px;
+}
+
+.ProductDetail-pagecrumbs ol {
+	margin: 0 0;
+	
+}
+
+  .ProductDetail-sticky-name span {
+    padding: 6px 0;
+    font-size: 14px;
+    line-height: 14px;
+  }
+
+  .ProductDetail-sticky-price {
+    font-size: 14px;
+  }
+
+  .ProductDetail-sticky-button {
+    min-width: 62%;
+    padding: 5px 8px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .ProductDetail-sticky {
+    display: none;
+  }
+}
+
+/* Product detail: image lightbox */
+@media (max-width: 576px) {
+  .ProductDetail-lightbox-stage {
+    padding: 44px 8px 71px;
+  }
+
+  .ProductDetail-lightbox-caption {
+    padding: 12px;
+  }
+
+  .ProductDetail-lightbox-arrow {
+    width: 50px;
+    padding: 31px 6px;
+  }
+}
+
+/* Checkout */
+@media (max-width: 767px) {
+  .checkout-title {
+    font-size: 22px;
+    line-height: 30.8px;
+  }
+
+  .checkout-table tbody td,
+  .checkout-table thead th {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}
+
+/* Login */
+@media (max-width: 767px) {
+  .Login-title {
+    font-size: 22px;
+    line-height: 30.8px;
+  }
+}
+
+/* Refrigerators */
+@media (max-width: 1023px) {
+  .Refrigerators-thumb {
+    width: 202px;
+  }
+
+  .Refrigerators-info {
+    padding: 20px 20px 20px 6px;
+  }
+
+  .Refrigerators-brand img {
+    width: 108px;
+  }
+
+  .Refrigerators-sidebar {
+    margin-right: 10px;
+    padding: 15px 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .Blog-title {
+    margin-bottom: 20px;
+    font-size: 26px;
+  }
+
+  .Blog-card-title {
+    font-size: 22px;
+  }
+
+  .Refrigerators {
+    padding-top: 30px;
+  }
+
+  .Refrigerators-title {
+    margin-bottom: 15px;
+    font-size: 22px;
+    line-height: 30.8px;
+  }
+
+  .Refrigerators-content {
+    padding-top: 0;
+  }
+
+  .Refrigerators-brand img {
+    width: 118px;
+  }
+
+  .Refrigerators-sort {
+    justify-content: stretch;
+  }
+
+  .Refrigerators-sort select {
+    width: 100%;
+  }
+
+  .Refrigerators-item {
+    margin-bottom: 25px;
+    padding: 0 0 25px;
+    border-bottom: 1px solid #e5e7e8;
+  }
+
+  .Refrigerators-thumb,
+  .Refrigerators-thumb.is-wide {
+    width: 100%;
+    max-width: 357px;
+  }
+
+  .Refrigerators-info {
+    padding: 20px 0 0;
+  }
+
+  .Refrigerators-buy {
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border-left: 0;
+  }
+
+  .Refrigerators-sidebar {
+    position: static;
+    margin: 30px 0 0;
+    padding: 0;
+  }
+
+  .Refrigerators-pagination {
+    justify-content: center;
+  }
+}
+
+/* Header menu active link */
+@media (max-width: 767px) {
+  .header-menu .header-menu-link.is-active {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+/* kontakty */
+@media (max-width: 1024px) {
+  .kontakty-title {
+    font-size: 30px;
+  }
+
+  .kontakty-hours,
+  .kontakty-text,
+  .kontakty-subtitle,
+  .kontakty-address {
+    font-size: 16px;
+  }
+
+  .kontakty .kontakty-phone {
+    font-size: 18px;
+  }
+
+  .kontakty-form-col {
+    margin-left: 0;
+  }
+
+  .kontakty-form-title {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 767px) {
+  .kontakty-title {
+    font-size: 24px;
+  }
+}
+
+/* arenda */
+@media (max-width: 1024px) {
+  .arenda {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 767px) {
+  .arenda-figure {
+    max-width: 100%;
+  }
+}
+
+/* charity: lottery banners */
+@media (max-width: 767px) {
+  .charity-banners {
+    gap: 15px;
+    margin-bottom: 20px;
+  }
+}
+
+/* LotereyaDetails */
+@media (max-width: 1199px) {
+  .LotereyaDetails-title,
+  .LotereyaDetails-heading {
+    font-size: 21px;
+  }
+}
+
+@media (max-width: 767px) {
+  .LotereyaDetails {
+    padding: 30px 0 40px;
+    font-size: 16px;
+  }
+
+  .LotereyaDetails-title,
+  .LotereyaDetails-heading {
+    font-size: 18px;
+  }
+}
+
+/* searcgPage */
+@media (max-width: 767px) {
+  .searcgPage {
+    padding: 30px 0 40px;
+    font-size: 16px;
+  }
+
+  .searcgPage-title {
+    font-size: 20px;
+  }
+
+  .searcgPage-header {
+    margin-bottom: 20px;
+  }
+}
+
+/* oplata: tighter accordion on mobile */
+@media (max-width: 767px) {
+  .oplata-toggle-control {
+    padding: 12px 15px;
+  }
+
+  .oplata-toggle-content {
+    padding: 0 15px 12px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+}
+
+/* oplata: remove extra vertical space on mobile */
+@media (max-width: 767px) {
+  .oplata {
+    margin: 0 0 30px;
+  }
+
+  .oplata-inner {
+    gap: 12px;
+  }
+
+  .pagetitle {
+    font-size: 24px;
+  }
+
+  .oplata-text {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .oplata-accordion {
+    box-shadow: 0 0 6px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  .oplata-toggle-content {
+    box-shadow: none;
+  }
+}

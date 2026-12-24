@@ -1,6 +1,3 @@
-import { Link } from "react-router";
-import loader from "../../public/images/loader.gif"
-
 function Loader() {
   return (
 
@@ -11,7 +8,7 @@ function Loader() {
 
         <div className="loaderMain">
           <div className="loaderbox">
-           <figure><img src={loader}alt="loader" /></figure> 
+           <figure><img src="/images/loader.gif" alt="loader" /></figure> 
            <p>Loading..</p>
 
           </div>
