@@ -72,8 +72,15 @@ function ProductCard({ product }) {
  * Products for a home block: exactly what tabilga.kg shows in it right now
  * (read from the live page, see liveHome.js). If the live page can't be read
  * (no /live-home proxy), build the block the same way the live site does.
+ *
+ * The live-home scrape (a full homepage fetch) and the fallback are started
+ * together, not one after the other: tabilga.kg can take several seconds per
+ * request, so waiting for the live attempt to fail before even starting the
+ * fallback could stack two multi-second fetches back to back. Starting both
+ * now means the worst case is whichever is slower, not their sum.
  */
 async function liveOr(block, minCount, fallback, signal) {
+  const fallbackPromise = fallback(signal);
   try {
     const ids = (await getLiveHomeIds())[block];
     if (ids.length >= minCount) {
@@ -82,9 +89,9 @@ async function liveOr(block, minCount, fallback, signal) {
     }
   } catch (error) {
     if (signal.aborted) throw error;
-    // fall through to the fallback
+    // fall through to the fallback already in flight
   }
-  return fallback(signal);
+  return fallbackPromise;
 }
 
 // newest `count` by date + `randomCount` random discounted ones, no repeats

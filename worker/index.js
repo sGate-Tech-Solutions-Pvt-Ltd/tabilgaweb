@@ -28,6 +28,7 @@ const WP_API_PREFIX = "/wp-api";
 const CACHE_TTL_SECONDS = {
   products: 60, // prices/stock can change; keep this short
   wp: 300, // posts/categories/tags/pages change rarely
+  liveHome: 60, // matches src/api/liveHome.js's own client-side cache window
 };
 
 async function cachedProxy(request, targetUrl, ttlSeconds, ctx) {
@@ -108,7 +109,10 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/live-home" && request.method === "GET") {
-      return proxy(request, "https://www.tabilga.kg/");
+      // The slowest single request on the home page (a full tabilga.kg page
+      // render, several seconds) and purely public HTML scraped for product
+      // ids (src/api/liveHome.js) — safe and valuable to cache at the edge.
+      return cachedProxy(request, "https://www.tabilga.kg/", CACHE_TTL_SECONDS.liveHome, ctx);
     }
 
     if (url.pathname === "/live-checkout" && request.method === "GET") {
