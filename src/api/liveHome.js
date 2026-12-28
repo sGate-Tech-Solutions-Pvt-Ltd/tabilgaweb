@@ -33,7 +33,12 @@ export function parseLiveHome(html) {
 let cached = null;
 export function getLiveHomeIds() {
   if (!cached || Date.now() - cached.at > 60_000) {
-    const promise = fetch(LIVE_HOME_URL, { headers: { Accept: "text/html" } })
+    // AbortSignal.timeout: a stalled connection would otherwise leave this
+    // fetch pending forever (plain fetch has no timeout of its own), hanging
+    // every caller that awaits it (Home.jsx's liveOr has its own timeout too,
+    // but aborting here also lets a retry start instead of leaving a dead
+    // request running in the background indefinitely).
+    const promise = fetch(LIVE_HOME_URL, { headers: { Accept: "text/html" }, signal: AbortSignal.timeout(8000) })
       .then((res) => {
         if (!res.ok) throw new Error(`live home: ${res.status}`);
         return res.text();

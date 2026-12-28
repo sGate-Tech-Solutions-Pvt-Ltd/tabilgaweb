@@ -68,6 +68,21 @@ function ProductCard({ product }) {
   );
 }
 
+// Rejects if `promise` hasn't settled within `ms`. `promise` itself keeps
+// running in the background (e.g. to fill its own cache for next time) —
+// this only bounds how long the caller waits for it.
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+const LIVE_HOME_TIMEOUT_MS = 5000;
+
 /*
  * Products for a home block: exactly what tabilga.kg shows in it right now
  * (read from the live page, see liveHome.js). If the live page can't be read
@@ -78,13 +93,19 @@ function ProductCard({ product }) {
  * request, so waiting for the live attempt to fail before even starting the
  * fallback could stack two multi-second fetches back to back. Starting both
  * now means the worst case is whichever is slower, not their sum.
+ *
+ * The live attempt is also wrapped in a timeout: a plain fetch with no
+ * timeout of its own (liveHome.js) can hang indefinitely on a stalled
+ * connection, which would otherwise leave this whole function — and the
+ * section's loading spinner — stuck forever even though the fallback had
+ * already finished.
  */
 async function liveOr(block, minCount, fallback, signal) {
   const fallbackPromise = fallback(signal);
   try {
-    const ids = (await getLiveHomeIds())[block];
+    const ids = (await withTimeout(getLiveHomeIds(), LIVE_HOME_TIMEOUT_MS))[block];
     if (ids.length >= minCount) {
-      const products = await getProductsByIds(ids, signal);
+      const products = await withTimeout(getProductsByIds(ids, signal), LIVE_HOME_TIMEOUT_MS);
       if (products.length >= minCount) return products;
     }
   } catch (error) {
