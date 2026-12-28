@@ -172,6 +172,15 @@ function buildResponse(upstream) {
   const nonce = upstream.headers.get("x-wc-store-api-nonce");
   if (nonce) headers.set("x-wc-store-api-nonce", nonce);
 
+  // Pagination headers: getAllPages() (woocommerce.js) reads X-WP-TotalPages
+  // to know how many more pages to fetch. Without this, every paginated
+  // endpoint looks like a single page and anything past the first 100 items
+  // (categories, tags, attribute terms, ...) is silently dropped.
+  for (const name of ["x-wp-total", "x-wp-totalpages"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+
   for (const [key, value] of upstream.headers.entries()) {
     if (key.toLowerCase() === "set-cookie") {
       headers.append("set-cookie", stripCookieDomain(value));
