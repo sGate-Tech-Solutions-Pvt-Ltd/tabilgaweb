@@ -7,12 +7,19 @@ import { HIDDEN_FILTERS, SIDEBAR_FILTERS, attributeFamily } from "./catalogConfi
  * minus the filters the live site hides by hand (HIDDEN_FILTERS).
  * All counts come from /products/collection-data:
  *
- * 1. one count request per product type (pa_fridges_*, pa_tv_*, ...): which
- *    types have products here (all ~100 attributes in one URL → 414)
- * 2. term lists only for those types, to put names on the counted term ids
+ * 1. a few count requests covering all product types (pa_fridges_*, pa_tv_*,
+ *    ...): which types have products here. Term ids are unique across the
+ *    whole site, so several product types can share one request — keep each
+ *    one under ~30 taxonomies (~100 in one URL gets a 414) instead of firing
+ *    one request per product type (17 on this site, almost all empty for any
+ *    given category, which piles up on the slow WooCommerce origin).
+ * 2. term lists only for the types that had products, to put names on the
+ *    counted term ids
  *
  * → { groups: [{ attribute, label, terms: [{ id, name, slug, count }] }], priceRange }
  */
+const MAX_TAXONOMIES_PER_BATCH = 30;
+
 export async function loadSidebarFilters({ categoryId, tagId }, signal) {
   const attributes = new Map((await getAttributes()).map((a) => [a.taxonomy, a]));
   const hidden = new Set(HIDDEN_FILTERS[categoryId] ?? []);
@@ -27,21 +34,39 @@ export async function loadSidebarFilters({ categoryId, tagId }, signal) {
     entry.filters.push(filter);
   }
 
+  // Group families into a handful of batches, each under the taxonomy cap.
+  const batches = [];
+  let batch = [];
+  let batchSize = 0;
+  for (const family of families) {
+    if (batch.length > 0 && batchSize + family.filters.length > MAX_TAXONOMIES_PER_BATCH) {
+      batches.push(batch);
+      batch = [];
+      batchSize = 0;
+    }
+    batch.push(family);
+    batchSize += family.filters.length;
+  }
+  if (batch.length > 0) batches.push(batch);
+
   const scope = { category: categoryId, tag: tagId };
-  const [collection, ...familyCounts] = await Promise.all([
+  const [collection, ...batchResults] = await Promise.all([
     getCollectionData({ ...scope, withPrice: true }, signal),
-    ...families.map((f) =>
-      getCollectionData({ ...scope, taxonomies: f.filters.map(([taxonomy]) => taxonomy) }, signal),
+    ...batches.map((b) =>
+      getCollectionData(
+        { ...scope, taxonomies: b.flatMap((f) => f.filters.map(([taxonomy]) => taxonomy)) },
+        signal,
+      ),
     ),
   ]);
 
-  const groupLists = await Promise.all(
-    families.map(async ({ filters }, i) => {
-      const counts = new Map(
-        (familyCounts[i].attribute_counts || []).map((c) => [c.term, Number(c.count)]),
-      );
-      if (counts.size === 0) return []; // no products of this type here
+  // Term ids are unique site-wide, so one shared map covers every family.
+  const counts = new Map(
+    batchResults.flatMap((r) => (r.attribute_counts || []).map((c) => [c.term, Number(c.count)])),
+  );
 
+  const groupLists = await Promise.all(
+    families.map(async ({ filters }) => {
       const termLists = await Promise.all(
         filters.map(([taxonomy]) => getAttributeTerms(attributes.get(taxonomy).id)),
       );
