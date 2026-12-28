@@ -1535,10 +1535,10 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
 	border-radius: 5px;
 	padding: 20px 0;
 }
-.ProductDetail-sticky-col:last-child {
+/* .ProductDetail-sticky-col:last-child {
 
 	padding-bottom: 0px !important;
-}
+} */
 
 /* Fixed bottom bar, shown after the gallery scrolls out of view */
 .ProductDetailsticky.is-fixed {
