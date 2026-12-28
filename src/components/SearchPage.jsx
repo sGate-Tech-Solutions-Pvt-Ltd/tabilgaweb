@@ -1,6 +1,7 @@
 import { Link, useParams, useSearchParams } from "react-router";
 import { decodeHtml, featuredImageUrl, getMediaById, getPagesByIds, getPostsByIds, getUserById, pageInternalPath, searchSite } from "../api/wp.js";
 import { decodeHtml as decodeHtmlWc, getProductsByIds, productLink, useApi } from "../api/woocommerce.js";
+import Loader from "./Loader.jsx";
 
 const PER_PAGE = 10;
 
@@ -145,7 +146,7 @@ function SearchPage() {
 
           <div className="searcgPage-list grid grid-cols-1 gap-5" style={loading && data ? { opacity: 0.5 } : undefined}>
             {!query && <p>Введите запрос для поиска.</p>}
-            {loading && !data && <p>Загрузка...</p>}
+            {loading && !data && <Loader />}
             {error && <p>Не удалось выполнить поиск.</p>}
             {data && query && data.items.length === 0 && <p>По запросу «{query}» ничего не найдено.</p>}
 

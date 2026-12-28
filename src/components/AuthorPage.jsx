@@ -9,6 +9,7 @@ import {
   getUserBySlug,
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
+import Loader from "./Loader.jsx";
 
 const PER_PAGE = 10;
 
@@ -97,7 +98,7 @@ function AuthorPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-[30px] gap-y-10">
             <main className="lg:col-span-8">
               {userError && <p>Автор не найден.</p>}
-              {loading && !data && <p>Загрузка...</p>}
+              {loading && !data && <Loader />}
               {error && <p>Не удалось загрузить записи.</p>}
               {data && data.posts.length === 0 && <p>У этого автора пока нет записей.</p>}
 

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import ProductGallery from "./ProductGallery.jsx";
 import DiscountProducts from "./DiscountProducts.jsx";
 import { useCart } from "./CartContext.jsx";
+import Loader from "../components/Loader.jsx";
 import {
   categoryLink,
   categoryTrail,
@@ -347,11 +348,7 @@ function ProductDetails({ slug: slugFromPath }) {
   }
 
   if (loading && !product) {
-    return (
-      <div className="container">
-        <p className="homeStatus">Загрузка...</p>
-      </div>
-    );
+    return <Loader />;
   }
 
   const name = decodeHtml(product.name);

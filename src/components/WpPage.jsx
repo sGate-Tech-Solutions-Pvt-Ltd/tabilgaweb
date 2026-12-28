@@ -5,6 +5,7 @@ import Slider from "react-slick";
 import "slick-carousel/slick/slick.css";
 import { getPageBySlug } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
+import Loader from "./Loader.jsx";
 
 /*
  * The WP REST API's content.rendered is raw Elementor HTML — useful for the
@@ -244,7 +245,7 @@ function WpPage({ slug, crumbLabel, path, classes }) {
 
       <section className={classes.section}>
         <div className={classes.container}>
-          {loading && <p>Загрузка...</p>}
+          {loading && <Loader />}
           {error && <p>Не удалось загрузить страницу.</p>}
           {page && (
             <div className="grid grid-cols-1 gap-5">

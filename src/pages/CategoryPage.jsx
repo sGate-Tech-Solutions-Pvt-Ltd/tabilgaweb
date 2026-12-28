@@ -28,6 +28,7 @@ import {
 import { loadSidebarFilters } from "../api/sidebarFilters.js";
 import { getPostBySlug, getPostCategories, productExists } from "../api/wordpress.js";
 import { BlogCategory, BlogPost } from "./BlogPage.jsx";
+import Loader from "../components/Loader.jsx";
 
 const PER_PAGE = 16;
 
@@ -387,7 +388,7 @@ function CategoryView({ categoryId, tagId }) {
                   )}
                 </div>
 
-                {loading && <p className="homeStatus">Загрузка...</p>}
+                {loading && <Loader />}
                 {error && <p className="homeStatus">Не удалось загрузить товары.</p>}
                 {data && !loading && data.products.length === 0 && (
                   <p className="homeStatus">Товары не найдены.</p>
@@ -526,7 +527,7 @@ function SlugPage({ slug }) {
     `slug:${slug}`,
   );
 
-  if (loading && !data) return <Status>Загрузка...</Status>;
+  if (loading && !data) return <Loader />;
   if (data && !data.isProduct && data.post) return <BlogPost post={data.post} />;
   return <ProductDetails slug={slug} />; // also shows "Товар не найден."
 }
@@ -544,7 +545,7 @@ export function CategoryByPath() {
   const { data: blogData, error: blogError } = useApi(getPostCategories, "post-categories");
   const blogCategories = blogData ?? (blogError ? [] : null);
 
-  if (!categories || !blogCategories) return <Status>Загрузка...</Status>;
+  if (!categories || !blogCategories) return <Loader />;
 
   const category = findCategoryByPath(categories, pathname);
 

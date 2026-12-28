@@ -10,6 +10,7 @@ import {
   postImage,
   wpPath,
 } from "../api/wordpress.js";
+import Loader from "../components/Loader.jsx";
 
 /*
  * Blog pages, same URLs and layout as tabilga.kg:
@@ -162,7 +163,7 @@ function PostList({ query, queryKey }) {
   };
 
   if (error) return <p className="homeStatus">Не удалось загрузить записи.</p>;
-  if (loading && !data) return <p className="homeStatus">Загрузка...</p>;
+  if (loading && !data) return <Loader />;
   if (data.posts.length === 0) return <p className="homeStatus">Ничего не найдено.</p>;
 
   return (

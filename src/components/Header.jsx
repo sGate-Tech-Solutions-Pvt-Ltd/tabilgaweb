@@ -19,8 +19,8 @@ const CATALOG_MENU = [
   { path: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/multivarki/", label: "Мультиварки", icon: "/images/catalog/multicooker.png" },
   { path: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/mikrovolnovye-pechi/", label: "Микроволновые печи", icon: "/images/catalog/microwave.png" },
   { path: "/tehnika-kuhni/tehnika-dlya-prigotovleniya-blyud/mini-duhovki/", label: "Мини духовки", icon: "/images/catalog/oven.png" },
-  { match: "вытяжк", label: "Вытяжки", icon: "/images/catalog/hood.jpg" },
-  { path: "/air-konditsionery/", label: "Кондиционеры" },
+  { match: "вытяжк", label: "Вытяжки", icon: "/images/home/hoods.png" },
+  { path: "/air-konditsionery/", label: "Кондиционеры", icon: "/images/home/AirConditioners.png" },
   { path: "/obogrevateli/", label: "Обогреватели", icon: "/images/catalog/heater.png" },
 ];
 

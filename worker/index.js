@@ -31,24 +31,51 @@ const CACHE_TTL_SECONDS = {
   liveHome: 60, // matches src/api/liveHome.js's own client-side cache window
 };
 
+// How long an entry physically stays in the edge cache, regardless of
+// ttlSeconds (its "fresh" window): long enough that a visitor arriving after
+// ttlSeconds has passed still gets served instantly from the stale copy
+// (below) instead of waiting on tabilga.kg, while a background refresh
+// brings the entry back up to date for the next request.
+const STALE_STORAGE_TTL_SECONDS = 3600;
+
+async function refreshCache(request, targetUrl, ttlSeconds, cache, cacheKey) {
+  const response = await proxy(request, targetUrl);
+  if (response.status === 200) {
+    const headers = new Headers(response.headers);
+    // Never replay a Set-Cookie to other visitors from a shared cache entry.
+    headers.delete("set-cookie");
+    headers.set("Cache-Control", `public, max-age=${STALE_STORAGE_TTL_SECONDS}`);
+    headers.set("X-Fresh-Until", String(Date.now() + ttlSeconds * 1000));
+    const toCache = new Response(response.clone().body, { status: response.status, headers });
+    await cache.put(cacheKey, toCache);
+  }
+  return response;
+}
+
+/*
+ * Stale-while-revalidate: once an entry exists, every request gets it back
+ * instantly (cache.match is a local edge lookup, no origin round trip) even
+ * after it's past its "fresh" window — a background refresh (ctx.waitUntil,
+ * doesn't block the response) brings it current for next time. Only the very
+ * first request ever for a given URL pays tabilga.kg's full ~2-6s latency;
+ * every request after that, fresh or stale, is fast.
+ */
 async function cachedProxy(request, targetUrl, ttlSeconds, ctx) {
   if (request.method !== "GET") return proxy(request, targetUrl);
 
   const cache = caches.default;
   const cacheKey = new Request(targetUrl, { method: "GET" });
   const cached = await cache.match(cacheKey);
-  if (cached) return cached;
 
-  const response = await proxy(request, targetUrl);
-  if (response.status === 200) {
-    const headers = new Headers(response.headers);
-    // Never replay a Set-Cookie to other visitors from a shared cache entry.
-    headers.delete("set-cookie");
-    headers.set("Cache-Control", `public, max-age=${ttlSeconds}`);
-    const toCache = new Response(response.clone().body, { status: response.status, headers });
-    ctx.waitUntil(cache.put(cacheKey, toCache));
+  if (cached) {
+    const freshUntil = Number(cached.headers.get("X-Fresh-Until")) || 0;
+    if (Date.now() > freshUntil) {
+      ctx.waitUntil(refreshCache(request, targetUrl, ttlSeconds, cache, cacheKey));
+    }
+    return cached;
   }
-  return response;
+
+  return refreshCache(request, targetUrl, ttlSeconds, cache, cacheKey);
 }
 
 // Anti-bot signing key for the "Call Me Back" captcha challenge. Set a real

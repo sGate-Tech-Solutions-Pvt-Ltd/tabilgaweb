@@ -12,6 +12,7 @@ import {
   getUserById,
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
+import Loader from "./Loader.jsx";
 
 const PER_PAGE = 10;
 
@@ -98,7 +99,7 @@ function TagPosts() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-[30px] gap-y-10">
             <main className="lg:col-span-8">
               {tagError && <p>Метка не найдена.</p>}
-              {loading && !data && <p>Загрузка...</p>}
+              {loading && !data && <Loader />}
               {error && <p>Не удалось загрузить записи.</p>}
               {data && data.posts.length === 0 && <p>По этому тегу пока нет записей.</p>}
 

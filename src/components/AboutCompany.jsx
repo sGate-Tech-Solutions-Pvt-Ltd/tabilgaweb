@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import DOMPurify from "dompurify";
 import { getPageBySlug } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
+import Loader from "./Loader.jsx";
 
 // WordPress page "О компании" (id 11) on tabilga.kg. Its content is edited in
 // WP (Elementor), so the image, title and text are loaded live from the API and
@@ -60,7 +61,7 @@ function AboutCompany() {
 
     <section className="aboutPage">
       <div className="container">
-        {loading && <p>Загрузка...</p>}
+        {loading && <Loader />}
         {error && <p>Не удалось загрузить страницу.</p>}
         {about && (
         <div className="grid grid-cols-1 md:grid-cols-[51.2%_48.8%] items-center">

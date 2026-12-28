@@ -12,6 +12,7 @@ import {
   monthName,
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
+import Loader from "./Loader.jsx";
 
 const PER_PAGE = 10;
 
@@ -90,7 +91,7 @@ function MonthArchive() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-[30px] gap-y-10">
             <main className="lg:col-span-8">
-              {loading && !data && <p>Загрузка...</p>}
+              {loading && !data && <Loader />}
               {error && <p>Не удалось загрузить записи.</p>}
               {data && data.posts.length === 0 && <p>Записей за этот месяц нет.</p>}
 

@@ -45,7 +45,7 @@ function PostOrCategory() {
     return getPostBySlug(slug).then(() => "post", () => "other");
   }, `slug-kind:${slug}`);
 
-  if (!kind) return <p>Загрузка...</p>;
+  if (!kind) return <Loader />;
   return kind === "post" ? <PostDetails /> : <CategoryByPath />;
 }
 

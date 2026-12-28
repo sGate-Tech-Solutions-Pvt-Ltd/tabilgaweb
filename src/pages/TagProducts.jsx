@@ -8,6 +8,7 @@ import {
   truncate,
   useApi,
 } from "../api/woocommerce.js";
+import Loader from "../components/Loader.jsx";
 
 function ProductCard({ product }) {
   const name = decodeHtml(product.name);
@@ -84,7 +85,7 @@ function TagProducts() {
           <h2>{TAG_LABELS[tagId] ?? "Товары"}</h2>
         </div>
 
-        {loading && <p className="homeStatus">Загрузка...</p>}
+        {loading && <Loader />}
         {error && <p className="homeStatus">Не удалось загрузить товары.</p>}
         {data?.length === 0 && <p className="homeStatus">Товары не найдены.</p>}
 
