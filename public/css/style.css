@@ -1109,6 +1109,18 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   display: block;
 }
 
+.ProductDetail-badge {
+  display: inline-block;
+  margin: 16px 0 0;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: #ea192a;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #fff;
+}
+
 .ProductDetail-title {
   margin: 16px 0 9px;
   color: #243546;
@@ -1119,12 +1131,33 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   letter-spacing: normal;
 }
 
+.ProductDetail-badge + .ProductDetail-title {
+  margin-top: 9px;
+}
+
 .ProductDetail-price {
   margin: 0;
   color: #2449ce;
   font-size: 20px;
   font-weight: 700;
   line-height: 28px;
+}
+
+.ProductDetail-price del {
+  display: block;
+  font-weight: 400;
+  color: #000;
+}
+
+.ProductDetail-price ins {
+  text-decoration: none;
+}
+
+.ProductDetail .stock.out-of-stock {
+  margin: 16px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #ea192a;
 }
 
 /* Product detail: call back form */
@@ -1495,9 +1528,12 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   background: #222930;
 }
 .ProductDetailsticky {
-
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
 	border-radius: 5px;
-	padding: 20px 9;
+	padding: 20px 0;
 }
 .ProductDetail-sticky-col:last-child {
 
@@ -1623,7 +1659,33 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   color: #303030;
 }
 
-.ProductDetail-sticky-button {
+.ProductDetail-qty-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.ProductDetailsticky:not(.is-fixed) .ProductDetail-sticky-col:has(.ProductDetail-qty) {
+  flex: 0 0 auto;
+}
+
+.ProductDetail-qty {
+  width: 70px;
+  padding: 9px 10px;
+  border: 1px solid #ebeced;
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 1;
+  color: #243546;
+  text-align: center;
+}
+
+/* Specificity note: .ProductDetail a (line 977) also matches this <a> at
+   (0,1,1) — the ".ProductDetailsticky" ancestor class keeps this rule at
+   (0,2,0) so it always wins regardless of source order. */
+.ProductDetailsticky .ProductDetail-sticky-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1631,15 +1693,16 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   min-width: 47%;
   padding: 6px 20px;
   border-radius: 3px;
-  background: #ee2;
+  background: #2449ce;
   font-size: 18px;
   line-height: 28.08px;
-  color: #000;
+  color: #fff;
 }
 
-.ProductDetail-sticky-button:hover {
-  color: #000;
-  opacity: 0.9;
+.ProductDetailsticky .ProductDetail-sticky-button:hover {
+  color: #243546;
+  background: #ffe500;
+  opacity: 1;
 }
 
 /* Product detail: image lightbox */

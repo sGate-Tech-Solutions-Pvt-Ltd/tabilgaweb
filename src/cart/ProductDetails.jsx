@@ -11,6 +11,7 @@ import {
   getProduct,
   getProductBySlug,
   priceHtml,
+  productBadge,
   productLink,
   useApi,
   useCategories,
@@ -41,8 +42,11 @@ function useProductTrail(product) {
   }, [product, categories]);
 }
 
-function Stars({ rating = 0 }) {
+// WooCommerce hides the rating stars entirely when a product has no reviews
+// yet (wc_get_rating_html returns "" for a 0 rating) — tabilga.kg does the same.
+function Stars({ rating = 0, reviewCount = 0 }) {
   const value = Number(rating) || 0;
+  if (!value || !reviewCount) return null;
   return (
     <span className="ProductDetail-sticky-stars" aria-label={`Рейтинг ${value} из 5`}>
       {[1, 2, 3, 4, 5].map((n) => (
@@ -54,8 +58,21 @@ function Stars({ rating = 0 }) {
 
 // Main's buy bar (inline under the price + fixed bottom bar), filled with API data.
 // showNamePrice={false}: inline bar (title and price are already shown above it)
+// quantity/onQuantityChange: only the inline bar shows the qty stepper, as on tabilga.kg
 // onBuy: runs when КУПИТЬ is clicked (adds the product to the cart), then /checkout opens as before
-function ProductDetailStickyBar({ name, price, rating, className = "", hidden = false, barRef, showNamePrice = true, onBuy }) {
+function ProductDetailStickyBar({
+  name,
+  price,
+  rating,
+  reviewCount,
+  className = "",
+  hidden = false,
+  barRef,
+  showNamePrice = true,
+  quantity,
+  onQuantityChange,
+  onBuy,
+}) {
   return (
     <div ref={barRef} className={`ProductDetailsticky ${className}`.trim()} aria-hidden={hidden || undefined}>
       {showNamePrice && (
@@ -68,12 +85,31 @@ function ProductDetailStickyBar({ name, price, rating, className = "", hidden = 
           </div>
         </>
       )}
-      <div className="ProductDetail-sticky-col staricons">
-        <Stars rating={rating} />
-      </div>
+      {Number(rating) > 0 && reviewCount > 0 && (
+        <div className="ProductDetail-sticky-col staricons">
+          <Stars rating={rating} reviewCount={reviewCount} />
+        </div>
+      )}
+      {onQuantityChange && (
+        <div className="ProductDetail-sticky-col">
+          <label className="ProductDetail-qty-label" htmlFor="product-quantity">
+            Количество {name}
+          </label>
+          <input
+            id="product-quantity"
+            className="ProductDetail-qty"
+            type="number"
+            min="1"
+            step="1"
+            inputMode="numeric"
+            value={quantity}
+            tabIndex={hidden ? -1 : undefined}
+            onChange={(e) => onQuantityChange(Math.max(1, Number(e.target.value) || 1))}
+          />
+        </div>
+      )}
       <div className="ProductDetail-sticky-col">
         <Link to="/checkout" className="ProductDetail-sticky-button" tabIndex={hidden ? -1 : undefined} onClick={onBuy}>
-          <i className="fas fa-shopping-cart" aria-hidden="true"></i>
           КУПИТЬ
         </Link>
       </div>
@@ -311,6 +347,7 @@ function ProductDetails({ slug: slugFromPath }) {
   const { addItem } = useCart();
   const inlineBarRef = useRef(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
+  const [quantity, setQuantity] = useState(1);
   const [searchParams] = useSearchParams();
   // also still: /product-details?id=123  or  /product-details?slug=news-lotereya-tabylga-4
   const id = slugFromPath ? null : searchParams.get("id");
@@ -321,6 +358,11 @@ function ProductDetails({ slug: slugFromPath }) {
     id ? `product:${id}` : slug ? `product-slug:${slug}` : null,
   );
   const trail = useProductTrail(product);
+
+  // Fresh quantity for each product page (slug/id navigation reuses this component).
+  useEffect(() => {
+    setQuantity(1);
+  }, [product?.id]);
 
   // Show the fixed bottom bar once the inline buy bar has scrolled out of view at the top.
   // (Must run before the early returns below; re-checks when the product loads.)
@@ -353,6 +395,7 @@ function ProductDetails({ slug: slugFromPath }) {
 
   const name = decodeHtml(product.name);
   const price = priceHtml(product);
+  const badge = productBadge(product);
 
   return (
     <>
@@ -397,19 +440,36 @@ function ProductDetails({ slug: slugFromPath }) {
                     <span>{name}</span>
                   </nav>
 
+                  {badge && <span className="ProductDetail-badge">{badge}</span>}
                   <h1 className="ProductDetail-title">{name}</h1>
                   <p className="ProductDetail-price" dangerouslySetInnerHTML={{ __html: price }} />
 
-                  <ProductDetailStickyBar
-                    barRef={inlineBarRef}
-                    showNamePrice={false}
-                    name={name}
-                    price={price}
-                    rating={product.average_rating}
-                    onBuy={() => addItem(product)}
-                  />
-
                   <CallbackForm key={product.id} productName={name} />
+
+                  {/* Some entries (e.g. the "Лотерея" news posts) are real
+                      WooCommerce products but not purchasable — tabilga.kg
+                      renders no add-to-cart UI at all for those, not even a
+                      stock notice, since there's nothing to add to cart. */}
+                  {product.is_purchasable &&
+                    (product.is_in_stock ? (
+                      <ProductDetailStickyBar
+                        barRef={inlineBarRef}
+                        showNamePrice={false}
+                        name={name}
+                        price={price}
+                        rating={product.average_rating}
+                        reviewCount={product.review_count}
+                        quantity={quantity}
+                        onQuantityChange={setQuantity}
+                        onBuy={() => addItem(product, quantity)}
+                      />
+                    ) : (
+                      // As on tabilga.kg: the quantity/buy form is replaced by this
+                      // notice, not just disabled — there's nothing to add to cart.
+                      <p ref={inlineBarRef} className="stock out-of-stock">
+                        Распродано
+                      </p>
+                    ))}
 
                   {product.categories.length > 0 && (
                     <div className="ProductDetail-meta">
@@ -485,14 +545,17 @@ function ProductDetails({ slug: slugFromPath }) {
 
       <DiscountProducts excludeId={product.id} />
 
-      <ProductDetailStickyBar
-        name={name}
-        price={price}
-        rating={product.average_rating}
-        className={`is-fixed${showStickyBar ? " is-visible" : ""}`}
-        hidden={!showStickyBar}
-        onBuy={() => addItem(product)}
-      />
+      {product.is_purchasable && product.is_in_stock && (
+        <ProductDetailStickyBar
+          name={name}
+          price={price}
+          rating={product.average_rating}
+          reviewCount={product.review_count}
+          className={`is-fixed${showStickyBar ? " is-visible" : ""}`}
+          hidden={!showStickyBar}
+          onBuy={() => addItem(product, quantity)}
+        />
+      )}
     </>
   );
 }
