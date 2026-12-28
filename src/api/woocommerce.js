@@ -83,9 +83,18 @@ export async function getProductsPage(params, signal) {
  * Random products that are on sale and in stock, as tabilga.kg's home page
  * draws them (WooCommerce "orderby rand" over all ~10 000 discounted
  * products, any age). The Store API has no random order, so: read the total,
- * then fetch one contiguous page starting at a random offset — a single
- * request instead of one per pick. `spare` extra picks (within that window)
- * cover duplicates the caller filters out.
+ * then fetch one contiguous page starting at an offset — a single request
+ * instead of one per pick. `spare` extra picks (within that window) cover
+ * duplicates the caller filters out.
+ *
+ * The offset is time-bucketed, not `Math.random()`: a truly random offset
+ * makes every call's URL unique, which defeats the edge cache (worker/
+ * index.js) outright — no two requests would ever share a cache key, so
+ * every single visitor would pay tabilga.kg's full latency every time. A
+ * 60-second bucket (matching the edge cache's product TTL) means everyone
+ * within that window shares one cached response, while the picks still
+ * rotate every minute — the same trade-off tabilga.kg's own cached random
+ * block already makes.
  */
 export async function getRandomOnSale(count, signal, spare = 4) {
   const base = { on_sale: true, stock_status: ["instock"], orderby: "date", order: "desc" };
@@ -93,7 +102,8 @@ export async function getRandomOnSale(count, signal, spare = 4) {
   if (total === 0) return [];
 
   const want = Math.min(total, count + spare);
-  const offset = Math.floor(Math.random() * (total - want + 1));
+  const bucket = Math.floor(Date.now() / 60_000);
+  const offset = bucket % (total - want + 1);
   return getProducts({ ...base, per_page: want, offset }, signal);
 }
 

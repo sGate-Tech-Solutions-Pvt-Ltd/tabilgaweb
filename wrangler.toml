@@ -6,3 +6,9 @@ main = "worker/index.js"
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+
+# Pre-warms the edge cache every minute (worker/index.js's scheduled handler)
+# so even the first visitor in a while gets a cached response instead of
+# waiting on tabilga.kg.
+[triggers]
+crons = ["* * * * *"]

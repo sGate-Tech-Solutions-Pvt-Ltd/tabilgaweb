@@ -78,6 +78,60 @@ async function cachedProxy(request, targetUrl, ttlSeconds, ctx) {
   return refreshCache(request, targetUrl, ttlSeconds, cache, cacheKey);
 }
 
+/*
+ * Pre-warms the handful of hottest, exact-URL-matchable queries on a timer
+ * (wrangler.toml's [triggers] cron calls `scheduled` below every minute), so
+ * even the very first visitor in a while never has to wait on tabilga.kg:
+ * the cache is kept fresh proactively instead of only the first time a real
+ * request happens to need it. cachedProxy already no-ops when an entry is
+ * still fresh, so most ticks just confirm the cache rather than re-fetching.
+ * These mirror the literal queries src/pages/Home.jsx and the catalog/blog
+ * nav actually make — if those change, update the paths here too.
+ */
+// Built with URLSearchParams, same as the source functions they mirror, so
+// the encoding (comma → %2C, param order) matches byte for byte — a warmed
+// entry only helps if a real request's URL is identical to its cache key.
+const POST_CATEGORIES_PARAMS = new URLSearchParams(); // wordpress.js: getPostCategories
+POST_CATEGORIES_PARAMS.set("per_page", "100");
+POST_CATEGORIES_PARAMS.set("hide_empty", "true");
+POST_CATEGORIES_PARAMS.set("_fields", "id,name,slug,count,link");
+
+const POPULAR_TAGS_PARAMS = new URLSearchParams({ // wp.js: getPopularTags (limit=6 default → per_page=12)
+  orderby: "count",
+  order: "desc",
+  per_page: "12",
+  _fields: "id,name,slug,count",
+});
+
+// wp.js: getPageBySlug, for the pages pageInternalPath hand-routes (see its
+// PAGE_ROUTES) — the content every visitor to these pages waits on.
+const STATIC_PAGE_SLUGS = ["home", "dostavka", "tseny", "oplata", "kontakty", "arenda"];
+
+const WARM_URLS = [
+  { target: "https://www.tabilga.kg/", ttl: CACHE_TTL_SECONDS.liveHome }, // Home.jsx: live-home scrape
+  { target: "https://www.tabilga.kg/wp-json/wc/store/products?per_page=8&orderby=date&order=desc", ttl: CACHE_TTL_SECONDS.products }, // Home.jsx: NewProductsSection "newest"
+  { target: "https://www.tabilga.kg/wp-json/wc/store/products?per_page=2&orderby=date&order=desc", ttl: CACHE_TTL_SECONDS.products }, // Home.jsx: BestSellersSection "newest"
+  { target: "https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=100&page=1", ttl: CACHE_TTL_SECONDS.products }, // catalog nav: getAllCategories, every page
+  { target: "https://www.tabilga.kg/wp-json/wc/store/products/attributes", ttl: CACHE_TTL_SECONDS.products }, // sidebarFilters.js: getAttributes, every category page
+  { target: "https://www.tabilga.kg/wp-json/wp/v2/categories?slug=charity&_fields=id", ttl: CACHE_TTL_SECONDS.wp }, // blog nav: getCategoryIdBySlug
+  { target: "https://www.tabilga.kg/wp-json/wp/v2/categories?slug=lotereya&_fields=id", ttl: CACHE_TTL_SECONDS.wp },
+  { target: `https://www.tabilga.kg/wp-json/wp/v2/categories?${POST_CATEGORIES_PARAMS}`, ttl: CACHE_TTL_SECONDS.wp }, // every blog page's sidebar/nav
+  { target: `https://www.tabilga.kg/wp-json/wp/v2/tags?${POPULAR_TAGS_PARAMS}`, ttl: CACHE_TTL_SECONDS.wp }, // Charity/Lotereya/MonthArchive/TagPosts/AuthorPage sidebars
+  ...STATIC_PAGE_SLUGS.map((slug) => ({
+    target: `https://www.tabilga.kg/wp-json/wp/v2/pages?slug=${slug}&_fields=id,slug,title,content`,
+    ttl: CACHE_TTL_SECONDS.wp,
+  })),
+];
+
+async function warmCache(ctx) {
+  await Promise.all(
+    WARM_URLS.map(({ target, ttl }) => {
+      const request = new Request(target, { method: "GET" });
+      return cachedProxy(request, target, ttl, ctx).catch(() => {});
+    }),
+  );
+}
+
 // Anti-bot signing key for the "Call Me Back" captcha challenge. Set a real
 // one with `wrangler secret put CAPTCHA_SECRET` before shipping — this
 // fallback is fine for local `wrangler dev` but must not be relied on in
@@ -179,5 +233,9 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(warmCache(ctx));
   },
 };
