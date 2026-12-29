@@ -268,12 +268,7 @@ function CategoryView({ categoryId, tagId }) {
     if (price) setDraftPrice([price.min, price.max]);
   }, [price]);
 
-  const productParams = {
-    ...(categoryId ? { category: categoryId } : { tag: tagId }),
-    page,
-    per_page: PER_PAGE,
-    orderby: SORTS[sort].orderby,
-    order: SORTS[sort].order,
+  const activeFilterParams = {
     ...(applied.price && {
       min_price: toMinor(applied.price[0], price?.unit),
       max_price: toMinor(applied.price[1], price?.unit),
@@ -282,11 +277,43 @@ function CategoryView({ categoryId, tagId }) {
       .filter(([, ids]) => ids.length > 0)
       .map(([attribute, ids]) => ({ attribute, term_id: ids, operator: "in" })),
   };
+  const hasActiveFilter = Boolean(applied.price) || activeFilterParams.attributes.length > 0;
+
+  const productParams = {
+    ...(categoryId ? { category: categoryId } : { tag: tagId }),
+    page,
+    per_page: PER_PAGE,
+    orderby: SORTS[sort].orderby,
+    order: SORTS[sort].order,
+    ...activeFilterParams,
+  };
   const productsKey = JSON.stringify(productParams);
   const { data, loading, error } = useApi(
     (signal) => getProductsPage(productParams, signal),
     productsKey,
   );
+
+  // As on tabilga.kg/mebel/?wpf_min_price=...: applying a filter narrows each
+  // subcategory tile's own count to match (and hides tiles that have none),
+  // instead of always showing the category's unfiltered total.
+  const childCountsKey = hasActiveFilter
+    ? `child-counts:${tileChildren.map((c) => c.id).join(",")}:${JSON.stringify(activeFilterParams)}`
+    : null;
+  const { data: childCounts } = useApi(
+    async (signal) => {
+      const counts = await Promise.all(
+        tileChildren.map((c) =>
+          getProductsPage({ category: c.id, per_page: 1, ...activeFilterParams }, signal).then(
+            (r) => [c.id, r.total],
+          ),
+        ),
+      );
+      return Object.fromEntries(counts);
+    },
+    childCountsKey,
+  );
+  const visibleTileChildren =
+    hasActiveFilter && childCounts ? tileChildren.filter((c) => (childCounts[c.id] ?? 0) > 0) : tileChildren;
 
   const toggleGroup = (name) => setClosed((c) => ({ ...c, [name]: !c[name] }));
 
@@ -373,9 +400,9 @@ function CategoryView({ categoryId, tagId }) {
                   </div>
 
                   {/* sub-category tiles (as on tabilga.kg/mebel/) */}
-                  {tileChildren.length > 0 && (
+                  {visibleTileChildren.length > 0 && (
                     <ul className="Refrigerators-subcat-grid">
-                      {tileChildren.map((c) => (
+                      {visibleTileChildren.map((c) => (
                         <li key={c.id}>
                           <Link to={categoryLink(c)}>
                             <img
@@ -387,7 +414,7 @@ function CategoryView({ categoryId, tagId }) {
                             />
                             <span>
                               {decodeHtml(c.name)}
-                              <strong>({c.count})</strong>
+                              <strong>({hasActiveFilter && childCounts ? childCounts[c.id] ?? 0 : c.count})</strong>
                             </span>
                           </Link>
                         </li>
