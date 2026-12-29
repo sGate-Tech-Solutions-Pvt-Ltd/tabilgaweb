@@ -21,7 +21,7 @@ const STATIC_TITLES = {
   arenda: "Аренда",
   lotereya: "Лотерея",
   charity: "Благотворительность",
-  aboutcompany: "О компании",
+  "о-компании": "О компании",
 };
 
 const MONTH_NAMES = [
@@ -97,7 +97,9 @@ async function mediaUrl(mediaId, cachedJson) {
  * cachedJson(url): GET url as JSON, through the Worker's own edge cache.
  */
 export async function getPageMeta(pathname, searchParams, cachedJson) {
-  const segments = pathname.split("/").filter(Boolean);
+  // url.pathname keeps non-ASCII segments percent-encoded (e.g. /о-компании/
+  // arrives as /%D0%BE-%D0%BA.../) — decode before any slug/title comparison.
+  const segments = pathname.split("/").filter(Boolean).map(decodeURIComponent);
 
   if (searchParams.has("s")) {
     return { title: `Результаты поиска «${searchParams.get("s")}»`, path: pathname };

@@ -70,7 +70,7 @@ function Lotereya() {
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
               <li>
-                <Link to="/Lotereya" title="Лотерея" aria-current="page">Лотерея</Link>
+                <Link to="/lotereya" title="Лотерея" aria-current="page">Лотерея</Link>
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
             </ol>
@@ -202,8 +202,8 @@ function Lotereya() {
               <div className="charity-widget">
                 <h4 className="charity-widget-title">Рубрики</h4>
                 <ul className="charity-links">
-                  <li><Link to="/Charity">Благотворительность</Link></li>
-                  <li className="is-current"><Link to="/Lotereya" aria-current="page">Лотерея</Link></li>
+                  <li><Link to="/charity">Благотворительность</Link></li>
+                  <li className="is-current"><Link to="/lotereya" aria-current="page">Лотерея</Link></li>
                 </ul>
               </div>
 

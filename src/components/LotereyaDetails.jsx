@@ -101,7 +101,7 @@ function LotereyaDetails() {
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
               <li>
-                <Link to="/Lotereya" title="Лотерея">Лотерея</Link>
+                <Link to="/lotereya" title="Лотерея">Лотерея</Link>
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
               {data && (
@@ -256,8 +256,8 @@ function LotereyaDetails() {
               <div className="LotereyaDetails-widget">
                 <h4 className="LotereyaDetails-widget-title">Рубрики</h4>
                 <ul className="LotereyaDetails-links">
-                  <li><Link to="/Charity">Благотворительность</Link></li>
-                  <li className="is-current"><Link to="/Lotereya">Лотерея</Link></li>
+                  <li><Link to="/charity">Благотворительность</Link></li>
+                  <li className="is-current"><Link to="/lotereya">Лотерея</Link></li>
                 </ul>
               </div>
 

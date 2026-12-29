@@ -15,7 +15,7 @@ const DOSTAVKA_CLASSES = {
 };
 
 function Dostavka() {
-  return <WpPage slug="dostavka" crumbLabel="Доставка" path="/Dostavka" classes={DOSTAVKA_CLASSES} />;
+  return <WpPage slug="dostavka" crumbLabel="Доставка" path="/dostavka" classes={DOSTAVKA_CLASSES} />;
 }
 
 export default Dostavka;

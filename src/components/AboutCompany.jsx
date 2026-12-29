@@ -52,7 +52,7 @@ function AboutCompany() {
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
               <li>
-                <Link to="/AboutCompany" title="О компании" aria-current="page">О компании</Link>
+                <Link to="/о-компании" title="О компании" aria-current="page">О компании</Link>
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
 

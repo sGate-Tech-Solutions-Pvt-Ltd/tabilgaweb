@@ -184,7 +184,7 @@ function CharityDetails() {
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
               <li>
-                <Link to="/Charity" title="Благотворительность">Благотворительность</Link>
+                <Link to="/charity" title="Благотворительность">Благотворительность</Link>
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
               {data && (
@@ -368,8 +368,8 @@ function CharityDetails() {
               <div className="charity-widget">
                 <h4 className="charity-widget-title">Рубрики</h4>
                 <ul className="charity-links">
-                  <li className="is-current"><Link to="/Charity">Благотворительность</Link></li>
-                  <li><Link to="/Lotereya">Лотерея</Link></li>
+                  <li className="is-current"><Link to="/charity">Благотворительность</Link></li>
+                  <li><Link to="/lotereya">Лотерея</Link></li>
                 </ul>
               </div>
 

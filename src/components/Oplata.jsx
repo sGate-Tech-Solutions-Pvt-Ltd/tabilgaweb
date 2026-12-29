@@ -14,7 +14,7 @@ const OPLATA_CLASSES = {
 };
 
 function Oplata() {
-  return <WpPage slug="oplata" crumbLabel="Оплата" path="/Oplata" classes={OPLATA_CLASSES} />;
+  return <WpPage slug="oplata" crumbLabel="Оплата" path="/oplata" classes={OPLATA_CLASSES} />;
 }
 
 export default Oplata;

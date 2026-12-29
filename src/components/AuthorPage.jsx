@@ -204,8 +204,8 @@ function AuthorPage() {
               <div className="charity-widget">
                 <h4 className="charity-widget-title">Рубрики</h4>
                 <ul className="charity-links">
-                  <li><Link to="/Charity">Благотворительность</Link></li>
-                  <li><Link to="/Lotereya">Лотерея</Link></li>
+                  <li><Link to="/charity">Благотворительность</Link></li>
+                  <li><Link to="/lotereya">Лотерея</Link></li>
                 </ul>
               </div>
 

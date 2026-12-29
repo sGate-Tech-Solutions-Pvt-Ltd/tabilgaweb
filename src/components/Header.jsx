@@ -299,13 +299,13 @@ function Header() {
               <nav className="header-menu" aria-label="Главное меню">
                 <ul>
                   <li>
-                    <NavLink to="/Dostavka" className={menuLinkClass}>Доставка</NavLink>
+                    <NavLink to="/dostavka" className={menuLinkClass}>Доставка</NavLink>
                   </li>
                   <li>
-                    <NavLink to="/Tseny" className={menuLinkClass}>Цены</NavLink>
+                    <NavLink to="/tseny" className={menuLinkClass}>Цены</NavLink>
                   </li>
                   <li>
-                    <NavLink to="/Oplata" className={menuLinkClass}>Оплата</NavLink>
+                    <NavLink to="/oplata" className={menuLinkClass}>Оплата</NavLink>
                   </li>
                   <li>
                     <NavLink to="/kontakty" className={menuLinkClass}>Контакты</NavLink>
@@ -314,7 +314,7 @@ function Header() {
                     <NavLink to="/arenda" className={menuLinkClass}>Аренда</NavLink>
                   </li>
                   <li>
-                    <NavLink to="/Lotereya" className={menuLinkClass}>Лотерея</NavLink>
+                    <NavLink to="/lotereya" className={menuLinkClass}>Лотерея</NavLink>
                   </li>
                 </ul>
               </nav>

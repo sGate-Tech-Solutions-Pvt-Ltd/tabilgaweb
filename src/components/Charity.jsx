@@ -70,7 +70,7 @@ function Charity() {
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
               <li>
-                <Link to="/Charity" title="Благотворительность" aria-current="page">Благотворительность</Link>
+                <Link to="/charity" title="Благотворительность" aria-current="page">Благотворительность</Link>
                 <span className="ProductDetail-pagecrumbs-separator">»</span>
               </li>
             </ol>
@@ -193,8 +193,8 @@ function Charity() {
               <div className="charity-widget">
                 <h4 className="charity-widget-title">Рубрики</h4>
                 <ul className="charity-links">
-                  <li className="is-current"><Link to="/Charity" aria-current="page">Благотворительность</Link></li>
-                  <li><Link to="/Lotereya">Лотерея</Link></li>
+                  <li className="is-current"><Link to="/charity" aria-current="page">Благотворительность</Link></li>
+                  <li><Link to="/lotereya">Лотерея</Link></li>
                 </ul>
               </div>
 

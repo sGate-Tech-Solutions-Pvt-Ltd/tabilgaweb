@@ -71,16 +71,16 @@ function App() {
         <Route path="catalog/:tagId" element={<TagProducts />} />
  {/* /mebel/ = dynamic furniture category, as on prajjal_ui and tabilga.kg (Mebel.jsx kept, not routed) */}
  <Route path="Mebel" element={<CategoryByPath />} />
- <Route path="Charity" element={<Charity />} />
-  <Route path="AboutCompany" element={<AboutCompany />} />
- 
-  <Route path="Dostavka" element={<Dostavka />} />
+ <Route path="charity" element={<Charity />} />
+  <Route path="о-компании" element={<AboutCompany />} />
 
-  <Route path="Tseny" element={<Tseny />} />
-  <Route path="Oplata" element={<Oplata />} />
+  <Route path="dostavka" element={<Dostavka />} />
+
+  <Route path="tseny" element={<Tseny />} />
+  <Route path="oplata" element={<Oplata />} />
   <Route path="kontakty" element={<Kontakty />} />
   <Route path="arenda" element={<Arenda />} />
-  <Route path="Lotereya" element={<Lotereya />} />
+  <Route path="lotereya" element={<Lotereya />} />
   <Route path="author/:slug" element={<AuthorPage />} />
   <Route path=":year/:month" element={<MonthOrCategory />} />
   <Route path="tag/:slug" element={<TagPosts />} />

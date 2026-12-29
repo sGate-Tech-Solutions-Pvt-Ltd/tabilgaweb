@@ -489,9 +489,9 @@ export async function getPagesByIds(ids, signal) {
 // routes, not at /<slug>; everything else falls back to /<slug>.
 const PAGE_ROUTES = {
   home: "/",
-  dostavka: "/Dostavka",
-  tseny: "/Tseny",
-  oplata: "/Oplata",
+  dostavka: "/dostavka",
+  tseny: "/tseny",
+  oplata: "/oplata",
   kontakty: "/kontakty",
   arenda: "/arenda",
 };

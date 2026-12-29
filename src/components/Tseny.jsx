@@ -8,7 +8,7 @@ const TSENY_CLASSES = {
 };
 
 function Tseny() {
-  return <WpPage slug="tseny" crumbLabel="Цены" path="/Tseny" classes={TSENY_CLASSES} />;
+  return <WpPage slug="tseny" crumbLabel="Цены" path="/tseny" classes={TSENY_CLASSES} />;
 }
 
 export default Tseny;
