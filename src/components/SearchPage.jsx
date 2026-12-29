@@ -2,6 +2,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { decodeHtml, featuredImageUrl, getMediaById, getPagesByIds, getPostsByIds, getUserById, pageInternalPath, searchSite } from "../api/wp.js";
 import { decodeHtml as decodeHtmlWc, getProductsByIds, productLink, useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 const PER_PAGE = 10;
 
@@ -113,6 +114,7 @@ function SearchPage() {
     },
     `search:${query}:${page}`,
   );
+  usePageMeta({ title: `Результаты поиска «${query}»` });
 
   return (
     <>

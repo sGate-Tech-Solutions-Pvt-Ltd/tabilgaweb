@@ -10,6 +10,7 @@ import {
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 const PER_PAGE = 10;
 
@@ -66,6 +67,7 @@ function AuthorPage() {
   );
 
   const { data: tags } = useApi((signal) => getPopularTags({ signal }), "author:tags");
+  usePageMeta({ title: user?.name || "" });
 
   return (
     <>

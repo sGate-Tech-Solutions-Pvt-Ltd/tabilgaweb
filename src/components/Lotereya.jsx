@@ -9,6 +9,7 @@ import {
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 const PER_PAGE = 10;
 
@@ -56,6 +57,7 @@ function Lotereya() {
 
   const { data: archive } = useApi((signal) => getCategoryArchive("lotereya", { signal }), "lotereya:archive");
   const { data: tags } = useApi((signal) => getPopularTags({ signal }), "lotereya:tags");
+  usePageMeta({ title: "Лотерея" });
 
   return (
     <>

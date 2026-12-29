@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import DOMPurify from "dompurify";
 import { getPageBySlug, fetchPageHtmlFresh } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 const CF7_FEEDBACK_URL = "https://www.tabilga.kg/wp-json/contact-form-7/v1/contact-forms/5/feedback";
 
@@ -80,6 +81,7 @@ function parseCf7Form(html) {
 function Kontakty() {
   const { data: page } = useApi(() => getPageBySlug("kontakty"), "kontakty");
   const info = page ? parseContactInfo(page.content.rendered) : null;
+  usePageMeta({ title: "Контакты" });
 
   const [form, setForm] = useState(null);
   const [captchaLoading, setCaptchaLoading] = useState(true);

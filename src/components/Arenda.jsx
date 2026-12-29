@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import DOMPurify from "dompurify";
 import { getPageBySlug } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 /*
  * Unlike the other menu pages, Arenda's whole body lives in a single
@@ -54,6 +55,7 @@ function parseArenda(html) {
 function Arenda() {
   const { data: page } = useApi(() => getPageBySlug("arenda"), "arenda");
   const blocks = page ? parseArenda(page.content.rendered) : [];
+  usePageMeta({ title: "Аренда" });
 
   return (
     <>

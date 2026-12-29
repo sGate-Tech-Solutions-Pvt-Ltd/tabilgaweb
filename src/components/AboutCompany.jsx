@@ -3,6 +3,7 @@ import DOMPurify from "dompurify";
 import { getPageBySlug } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 // WordPress page "О компании" (id 11) on tabilga.kg. Its content is edited in
 // WP (Elementor), so the image, title and text are loaded live from the API and
@@ -36,6 +37,7 @@ function parseAbout(html) {
 function AboutCompany() {
   const { data: page, loading, error } = useApi(() => getPageBySlug(ABOUT_SLUG), `page:${ABOUT_SLUG}`);
   const about = page ? parseAbout(page.content.rendered) : null;
+  usePageMeta({ title: "О компании" });
 
   return (
 

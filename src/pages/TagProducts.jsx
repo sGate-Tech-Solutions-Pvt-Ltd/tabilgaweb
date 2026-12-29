@@ -9,6 +9,7 @@ import {
   useApi,
 } from "../api/woocommerce.js";
 import Loader from "../components/Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 function ProductCard({ product }) {
   const name = decodeHtml(product.name);
@@ -77,6 +78,7 @@ function TagProducts() {
     (signal) => getProductsByTag(tagId, { per_page: 24 }, signal),
     `tag-${tagId}`,
   );
+  usePageMeta({ title: TAG_LABELS[tagId] ?? "Товары" });
 
   return (
     <section className="hProductMain">

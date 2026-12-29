@@ -17,6 +17,7 @@ import {
   useCategories,
 } from "../api/woocommerce.js";
 import { getCaptchaChallenge, submitCallback } from "../api/callback.js";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 /*
  * Product page: /<product-slug>/ (same URL as tabilga.kg) or /product-details?id=123
@@ -381,7 +382,18 @@ function ProductDetails({ slug: slugFromPath }) {
     };
   }, [product]);
 
-  if ((!id && !slug) || error) {
+  const notFound = (!id && !slug) || error;
+  const name = product ? decodeHtml(product.name) : "";
+
+  // Always called (rules of hooks): product arrives asynchronously, so a
+  // later render of this same instance can flip the early returns below.
+  usePageMeta({
+    title: notFound ? "Товар не найден" : name,
+    path: product ? productLink(product) : null,
+    og: product ? { title: name, type: "product", image: product.images[0]?.src } : undefined,
+  });
+
+  if (notFound) {
     return (
       <div className="container">
         <p className="homeStatus">Товар не найден.</p>
@@ -393,7 +405,6 @@ function ProductDetails({ slug: slugFromPath }) {
     return <Loader />;
   }
 
-  const name = decodeHtml(product.name);
   const price = priceHtml(product);
   const badge = productBadge(product);
 

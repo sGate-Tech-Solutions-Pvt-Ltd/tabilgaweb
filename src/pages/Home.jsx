@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import Loader from "../components/Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 import {
   decodeHtml,
   getProducts,
@@ -269,6 +270,8 @@ const HOME_CATEGORIES = [
 ];
 
 function Home() {
+  usePageMeta({ title: "Tabilga.kg — Торговый комплекс в Бишкеке", path: "/", bare: true });
+
   return (
     <>
       <section className="homeProduct">

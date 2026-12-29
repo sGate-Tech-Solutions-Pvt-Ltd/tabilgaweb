@@ -13,6 +13,7 @@ import {
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 const PER_PAGE = 10;
 
@@ -56,6 +57,7 @@ function MonthArchive() {
   const { data: recent } = useApi((signal) => getRecentPosts({ limit: 5, signal }), "month-archive:recent");
   const { data: archive } = useApi((signal) => getSiteArchive({ signal }), "month-archive:archive");
   const { data: tags } = useApi((signal) => getPopularTags({ signal }), "month-archive:tags");
+  usePageMeta({ title: formatArchiveMonth(ym) });
 
   // Keyed on ym: forces a full remount on navigating to a different month
   // instead of React patching text nodes in place, which Chrome's

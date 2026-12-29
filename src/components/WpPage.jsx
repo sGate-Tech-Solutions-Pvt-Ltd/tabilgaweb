@@ -6,6 +6,7 @@ import "slick-carousel/slick/slick.css";
 import { getPageBySlug } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 /*
  * The WP REST API's content.rendered is raw Elementor HTML — useful for the
@@ -223,6 +224,8 @@ function WpPage({ slug, crumbLabel, path, classes }) {
   if (page && !blocks.some((b) => b.type === "pageTitle")) {
     blocks.unshift({ type: "pageTitle", id: "page-title", html: DOMPurify.sanitize(page.title.rendered) });
   }
+
+  usePageMeta({ title: crumbLabel });
 
   return (
     <>

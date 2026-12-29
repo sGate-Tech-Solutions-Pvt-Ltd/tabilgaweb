@@ -9,6 +9,7 @@ import {
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 const PER_PAGE = 10;
 
@@ -56,6 +57,7 @@ function Charity() {
 
   const { data: archive } = useApi((signal) => getCategoryArchive("charity", { signal }), "charity:archive");
   const { data: tags } = useApi((signal) => getPopularTags({ signal }), "charity:tags");
+  usePageMeta({ title: "Благотворительность" });
 
   return (
     <>

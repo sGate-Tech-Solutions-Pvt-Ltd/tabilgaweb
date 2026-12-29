@@ -11,6 +11,7 @@ import {
   wpPath,
 } from "../api/wordpress.js";
 import Loader from "../components/Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 /*
  * Blog pages, same URLs and layout as tabilga.kg:
@@ -192,6 +193,7 @@ function PostList({ query, queryKey }) {
 /** /charity/, /lotereya/ — category: { id, name, link } from getPostCategories() */
 export function BlogCategory({ category }) {
   const name = decodeHtml(category.name);
+  usePageMeta({ title: name });
   return (
     <Layout crumbs={[{ name: "category" }, { name, to: wpPath(category.link) }]} title={`Рубрика: ${name}`}>
       <PostList query={{ category: category.id }} queryKey={`posts:c${category.id}`} />
@@ -203,6 +205,7 @@ export function BlogCategory({ category }) {
 export function BlogSearch() {
   const [searchParams] = useSearchParams();
   const s = searchParams.get("s") ?? "";
+  usePageMeta({ title: `Результаты поиска «${s}»` });
   return (
     <Layout crumbs={[{ name: `Результаты поиска: ${s}` }]} title={`Результаты поиска: ${s}`}>
       <PostList query={{ search: s }} queryKey={`posts:s${s}`} />
@@ -216,6 +219,7 @@ export function BlogPost({ post }) {
   const category = categories?.find((c) => post.categories.includes(c.id));
   const title = decodeHtml(post.title.rendered);
   const image = postImage(post);
+  usePageMeta({ title, path: wpPath(post.link), og: { title, type: "article", image: image?.src } });
 
   return (
     <Layout

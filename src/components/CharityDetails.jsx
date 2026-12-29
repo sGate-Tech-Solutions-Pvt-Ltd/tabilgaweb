@@ -17,6 +17,7 @@ import {
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 const CATEGORY = "charity";
 
@@ -166,6 +167,11 @@ function CharityDetails() {
   );
 
   const title = data ? decodeHtml(data.post.title.rendered) : "";
+  usePageMeta({
+    title,
+    path: data ? `/${slug}` : null,
+    og: { title, type: "article", image: data?.imageUrl },
+  });
 
   return (
     <>

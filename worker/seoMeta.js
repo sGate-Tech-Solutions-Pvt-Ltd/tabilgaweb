@@ -1,0 +1,199 @@
+/*
+ * Server-side counterpart to src/seo/usePageMeta.js: that hook only fixes
+ * document.title/meta for the browser tab and JS-executing crawlers
+ * (Googlebot). Anything that reads the page *without* running JS — curl,
+ * `view-source:`, and social-link-preview bots (Facebook, Telegram,
+ * WhatsApp) — only ever sees this Worker's static index.html response, so
+ * for those, the title/meta have to be injected into that HTML here,
+ * before it's served. Mirrors the title live tabilga.kg renders for the
+ * same path (see usePageMeta.js's own comment for how that was verified).
+ */
+
+const SITE_NAME = "Tabilga.kg";
+
+// Routes rendered by a fixed component in src/App.jsx, not resolved from a
+// slug — same titles as their client-side usePageMeta() calls.
+const STATIC_TITLES = {
+  dostavka: "Доставка",
+  tseny: "Цены",
+  oplata: "Оплата",
+  kontakty: "Контакты",
+  arenda: "Аренда",
+  lotereya: "Лотерея",
+  charity: "Благотворительность",
+  aboutcompany: "О компании",
+};
+
+const MONTH_NAMES = [
+  "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+  "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+];
+
+const NAMED_ENTITIES = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  laquo: "\u00AB", raquo: "\u00BB", mdash: "\u2014", ndash: "\u2013", hellip: "\u2026",
+};
+
+// WP's REST API returns titles/names as HTML (entities included); there's no
+// DOM here (Workers, not a browser) to decode them the way decodeHtml() in
+// src/api/woocommerce.js does, so this covers the entities tabilga.kg's
+// content actually uses (checked by curling live pages — see usePageMeta.js).
+function decodeEntities(text = "") {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&([a-z]+);/gi, (match, name) => NAMED_ENTITIES[name.toLowerCase()] ?? match);
+}
+
+function categoryPathOf(category) {
+  try {
+    return new URL(category.permalink).pathname;
+  } catch {
+    return null;
+  }
+}
+
+const normalizePath = (path) => `/${path.toLowerCase().replace(/^\/+|\/+$/g, "")}/`;
+
+async function findCategoryByPath(pathname, cachedJson) {
+  const wanted = normalizePath(pathname);
+  let page = 1;
+  for (;;) {
+    const categories = await cachedJson(
+      `https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=100&page=${page}`,
+    );
+    if (!categories?.length) return null;
+    const found = categories.find((c) => {
+      const p = categoryPathOf(c);
+      return p && normalizePath(p) === wanted;
+    });
+    if (found) return found;
+    if (categories.length < 100) return null;
+    page += 1;
+  }
+}
+
+async function findBySlug(endpoint, slug, fields, cachedJson) {
+  const url = `https://www.tabilga.kg/wp-json/wp/v2/${endpoint}?slug=${encodeURIComponent(slug)}&_fields=${fields}`;
+  const [found] = (await cachedJson(url)) || [];
+  return found ?? null;
+}
+
+async function mediaUrl(mediaId, cachedJson) {
+  if (!mediaId) return null;
+  const media = await cachedJson(
+    `https://www.tabilga.kg/wp-json/wp/v2/media/${mediaId}?_fields=source_url`,
+  );
+  return media?.source_url ?? null;
+}
+
+/*
+ * Resolves what src/App.jsx's router would show at this path/search into
+ * { title, path, og? } (og only where live actually carries og:image/type —
+ * products and blog posts; see usePageMeta.js's comment on the rest).
+ * Returns null for the home page (index.html's own static title is already
+ * right) and for routes not worth the extra tabilga.kg round trip (internal
+ * /category/:id, /product-tag/:id, /catalog/:tagId ids rather than slugs).
+ * cachedJson(url): GET url as JSON, through the Worker's own edge cache.
+ */
+export async function getPageMeta(pathname, searchParams, cachedJson) {
+  const segments = pathname.split("/").filter(Boolean);
+
+  if (searchParams.has("s")) {
+    return { title: `Результаты поиска «${searchParams.get("s")}»`, path: pathname };
+  }
+
+  if (segments.length === 0) return null; // home: index.html's title is already correct
+
+  if (segments.length === 1 && STATIC_TITLES[segments[0].toLowerCase()]) {
+    return { title: STATIC_TITLES[segments[0].toLowerCase()], path: pathname };
+  }
+
+  if (segments[0] === "author" && segments[1]) {
+    const user = await findBySlug("users", segments[1], "name", cachedJson);
+    return { title: user ? decodeEntities(user.name) : "Страница не найдена", path: pathname };
+  }
+
+  if (segments[0] === "tag" && segments[1]) {
+    const tag = await findBySlug("tags", segments[1], "name", cachedJson);
+    return { title: tag ? decodeEntities(tag.name) : "Страница не найдена", path: pathname };
+  }
+
+  if (segments.length === 2 && /^\d{4}$/.test(segments[0]) && /^\d{1,2}$/.test(segments[1])) {
+    const month = Number(segments[1]);
+    if (month >= 1 && month <= 12) {
+      return { title: `${MONTH_NAMES[month - 1]} ${segments[0]}`, path: pathname };
+    }
+  }
+
+  // /category/:id, /product-tag/:id, /catalog/:tagId: internal id-based links,
+  // not a real tabilga.kg URL — not worth a lookup here.
+  if (["category", "product-tag", "catalog"].includes(segments[0])) return null;
+
+  const category = await findCategoryByPath(pathname, cachedJson);
+  if (category) return { title: decodeEntities(category.name), path: pathname };
+
+  if (segments.length !== 1) return { title: "Страница не найдена", path: pathname };
+
+  const slug = segments[0];
+
+  const productRef = await findBySlug("product", slug, "id", cachedJson);
+  if (productRef) {
+    const product = await cachedJson(`https://www.tabilga.kg/wp-json/wc/store/products/${productRef.id}`);
+    if (product) {
+      const title = decodeEntities(product.name);
+      return { title, path: pathname, og: { title, type: "product", image: product.images?.[0]?.src } };
+    }
+  }
+
+  const post = await findBySlug("posts", slug, "title,excerpt,featured_media", cachedJson);
+  if (post) {
+    const title = decodeEntities(post.title.rendered);
+    const image = await mediaUrl(post.featured_media, cachedJson);
+    return { title, path: pathname, og: { title, type: "article", image } };
+  }
+
+  const blogCategory = await findBySlug("categories", slug, "name", cachedJson);
+  if (blogCategory) return { title: decodeEntities(blogCategory.name), path: pathname };
+
+  return { title: "Страница не найдена", path: pathname };
+}
+
+function escapeAttr(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+function metaTag(attr, value, content) {
+  return content ? `<meta ${attr}="${escapeAttr(value)}" content="${escapeAttr(content)}">` : "";
+}
+
+/*
+ * Rewrites index.html's <title> and appends canonical/og tags for `meta`
+ * (from getPageMeta) into the response's <head>, for crawlers/bots that
+ * never run the client-side usePageMeta() hook — see this file's own
+ * top comment for why both exist.
+ */
+export function injectPageMeta(response, meta, origin) {
+  const fullTitle = `${meta.title} — ${SITE_NAME}`;
+  const url = `${origin}${meta.path}`;
+  const extraTags = [
+    `<link rel="canonical" href="${escapeAttr(url)}">`,
+    metaTag("property", "og:title", meta.og?.title ?? meta.title),
+    metaTag("property", "og:type", meta.og?.type),
+    metaTag("property", "og:image", meta.og?.image),
+    metaTag("property", "og:url", url),
+  ].join("");
+
+  return new HTMLRewriter()
+    .on("title", {
+      element(element) {
+        element.setInnerContent(fullTitle);
+      },
+    })
+    .on("head", {
+      element(element) {
+        element.append(extraTags, { html: true });
+      },
+    })
+    .transform(response);
+}

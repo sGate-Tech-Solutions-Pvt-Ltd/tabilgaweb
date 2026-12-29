@@ -13,6 +13,7 @@ import {
 } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 const PER_PAGE = 10;
 
@@ -67,6 +68,7 @@ function TagPosts() {
   const { data: recent } = useApi((signal) => getRecentPosts({ limit: 5, signal }), "tag-posts:recent");
   const { data: archive } = useApi((signal) => getSiteArchive({ signal }), "tag-posts:archive");
   const { data: tags } = useApi((signal) => getPopularTags({ signal }), "tag-posts:tags");
+  usePageMeta({ title: tag ? decodeHtml(tag.name) : "" });
 
   return (
     <>

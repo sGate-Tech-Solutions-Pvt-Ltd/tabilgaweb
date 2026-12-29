@@ -29,6 +29,7 @@ import { loadSidebarFilters } from "../api/sidebarFilters.js";
 import { getPostBySlug, getPostCategories, productExists } from "../api/wordpress.js";
 import { BlogCategory, BlogPost } from "./BlogPage.jsx";
 import Loader from "../components/Loader.jsx";
+import { usePageMeta } from "../seo/usePageMeta.js";
 
 const PER_PAGE = 16;
 
@@ -314,6 +315,16 @@ function CategoryView({ categoryId, tagId }) {
   };
 
   const notFound = categoryId ? categories && !category : tags && !tag;
+  const title = category ? decodeHtml(category.name) : tag ? decodeHtml(tag.name) : "";
+  const priceStep = price ? Math.max(1, Math.round((price.max - price.min) / 200)) : 1;
+
+  // Always called (rules of hooks): notFound can flip true only after
+  // categories/tags finish loading, on a later render of this same instance.
+  usePageMeta({
+    title: notFound ? "Страница не найдена" : title,
+    path: category ? categoryLink(category) : tag ? tagPageLink(tag) : null,
+  });
+
   if (notFound) {
     return (
       <div className="container">
@@ -321,9 +332,6 @@ function CategoryView({ categoryId, tagId }) {
       </div>
     );
   }
-
-  const title = category ? decodeHtml(category.name) : tag ? decodeHtml(tag.name) : "";
-  const priceStep = price ? Math.max(1, Math.round((price.max - price.min) / 200)) : 1;
 
   return (
     <>
@@ -513,6 +521,11 @@ const Status = ({ children }) => (
   </div>
 );
 
+function NotFound() {
+  usePageMeta({ title: "Страница не найдена" });
+  return <Status>Страница не найдена.</Status>;
+}
+
 // One-segment URL that is not a category: a product or a blog post,
 // both /<slug>/ on tabilga.kg. Products win, as there are far more of them.
 function SlugPage({ slug }) {
@@ -557,7 +570,7 @@ export function CategoryByPath() {
     return <SlugPage key={slug} slug={slug} />;
   }
 
-  if (!category) return <Status>Страница не найдена.</Status>;
+  if (!category) return <NotFound />;
 
   return <CategoryView key={`c${category.id}`} categoryId={category.id} />;
 }

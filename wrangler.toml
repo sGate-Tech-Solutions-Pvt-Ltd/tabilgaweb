@@ -6,6 +6,13 @@ main = "worker/index.js"
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+# Without this, a request matching a literal file — "/" → index.html, same
+# for "/page/2" and "/?s=..." (still "/") — is served straight from assets,
+# bypassing the Worker's fetch() entirely: worker/seoMeta.js's injection
+# (and X-Fresh-Until-backed caching) never runs for those paths otherwise.
+# Excludes hashed build assets (/assets/*) and /images/*, which never need
+# per-request meta injection, to keep their serving as cheap as before.
+run_worker_first = ["/*", "!/assets/*", "!/images/*"]
 
 # Pre-warms the edge cache every minute (worker/index.js's scheduled handler)
 # so even the first visitor in a while gets a cached response instead of

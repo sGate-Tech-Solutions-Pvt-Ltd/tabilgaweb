@@ -16,6 +16,7 @@
  */
 
 import { issueCaptchaChallenge, submitCallback } from "./gfCallback.js";
+import { getPageMeta, injectPageMeta } from "./seoMeta.js";
 
 const STORE_API_PREFIX = "/store-api";
 const WP_API_PREFIX = "/wp-api";
@@ -239,6 +240,22 @@ export default {
       const path = url.pathname.slice(WP_API_PREFIX.length);
       const targetUrl = `https://www.tabilga.kg/wp-json/wp/v2${path}${url.search}`;
       return cachedProxy(request, targetUrl, CACHE_TTL_SECONDS.wp, ctx);
+    }
+
+    if (request.method === "GET") {
+      const assetResponse = await env.ASSETS.fetch(request);
+      if (assetResponse.headers.get("content-type")?.includes("text/html")) {
+        // Only the SPA shell (not_found_handling: "single-page-application"
+        // in wrangler.toml serves it for any unmatched path) is HTML here;
+        // real asset requests (.js/.css/images) never reach this branch.
+        const cachedJson = async (targetUrl) => {
+          const res = await cachedProxy(new Request(targetUrl), targetUrl, CACHE_TTL_SECONDS.wp, ctx);
+          return res.ok ? res.json() : null;
+        };
+        const meta = await getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
+        if (meta) return injectPageMeta(assetResponse, meta, url.origin);
+      }
+      return assetResponse;
     }
 
     return env.ASSETS.fetch(request);
