@@ -1,4 +1,60 @@
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
+
+/*
+ * Replicates tabilga.kg's own "WWW.NET.KG" counter snippet (<!-- WWW.NET.KG,
+ * code for http://www.tabilga.kg --> in its page source) widget-for-widget —
+ * same query params, same order, same cookie — rather than the plain
+ * <noscript> fallback image, which net.kg itself only falls back to when JS
+ * is off. id=6903 is tabilga.kg's own registered id with net.kg, not ours;
+ * kept as-is since this widget is what identifies tabilga.kg traffic to it.
+ */
+function netKgSrc() {
+  document.cookie = "astratop=1; path=/";
+  let javaEnabled = false;
+  try {
+    javaEnabled = navigator.javaEnabled?.() ?? false;
+  } catch {
+    /* navigator.javaEnabled() is removed in some browsers */
+  }
+  const isIE = navigator.appName?.substring(0, 3) === "Mic";
+  // Built the same way as live's own script: with escape() specifically,
+  // not encodeURIComponent/URLSearchParams — escape() leaves "/" alone
+  // (only ":" etc. become %XX), so refer/page come out identical to what
+  // tabilga.kg's script itself sends (confirmed against its actual output).
+  const params = [
+    "id=6903",
+    `refer=${escape(document.referrer)}`,
+    `page=${escape(window.location.href)}`,
+    `c=${document.cookie ? "yes" : "now"}`,
+    `java=${javaEnabled ? "yes" : "now"}`,
+    `razresh=${screen.width}x${screen.height}`,
+    `cvet=${isIE ? screen.colorDepth : screen.pixelDepth}`,
+    "jscript=1.3",
+    `rand=${Math.random()}`,
+  ].join("&");
+  return `https://www.net.kg/img.php?${params}`;
+}
+
+function NetKgCounter() {
+  const [src, setSrc] = useState(null);
+  // tabilga.kg is a real multi-page site, so its script's "page" param is
+  // fresh on every load; this is a client-routed SPA, so Footer's own mount
+  // (part of MainLayout, outside <Outlet>) survives a navigation — recompute
+  // on each pathname/search change, same effect as a fresh page load's would.
+  const { pathname, search } = useLocation();
+
+  useEffect(() => {
+    setSrc(netKgSrc());
+  }, [pathname, search]);
+
+  if (!src) return null;
+  return (
+    <a href="https://www.net.kg/stat.php?id=6903&fromsite=6903" target="_blank" rel="noopener noreferrer" className="sitname">
+      <img src={src} border="0" alt="WWW.NET.KG" width="88" height="31" />
+    </a>
+  );
+}
 
 function Footer() {
   return (
@@ -184,9 +240,7 @@ function Footer() {
         </Link>
       </footer>
 
-      <Link to="" target="_blank" className="sitname">
-        <img src="/" border="0" alt="WWW.NET.KG" width="125" height="31" />
-      </Link>
+      <NetKgCounter />
     </>
   );
 }
