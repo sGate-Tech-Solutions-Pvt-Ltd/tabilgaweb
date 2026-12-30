@@ -79,13 +79,21 @@ export function CartProvider({ children }) {
     setItems((current) => current.filter((item) => item.id !== id));
   }, []);
 
+  const updateQuantity = useCallback((id, quantity) => {
+    setItems((current) =>
+      quantity > 0
+        ? current.map((item) => (item.id === id ? { ...item, quantity } : item))
+        : current.filter((item) => item.id !== id),
+    );
+  }, []);
+
   const clearCart = useCallback(() => setItems([]), []);
 
   const value = useMemo(() => {
     const count = items.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    return { items, count, subtotal, addItem, removeItem, clearCart };
-  }, [items, addItem, removeItem, clearCart]);
+    return { items, count, subtotal, addItem, removeItem, updateQuantity, clearCart };
+  }, [items, addItem, removeItem, updateQuantity, clearCart]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

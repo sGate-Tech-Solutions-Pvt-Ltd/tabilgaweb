@@ -4,6 +4,7 @@ import Home from './pages/Home.jsx'
 import TagProducts from './pages/TagProducts.jsx'
 import ProductDetails from "./cart/ProductDetails.jsx";
 import Checkout from "./cart/Checkout.jsx";
+import Cart from "./cart/Cart.jsx";
 import Login from "./account/Login.jsx";
 import ForgotPassword from "./account/ForgotPassword.jsx";
 import Charity from "./components/Charity.jsx";
@@ -64,6 +65,7 @@ function App() {
         <Route path="page/:page" element={<HomeOrSearch />} />
         <Route path="product-details" element={<ProductDetails />} />
         <Route path="checkout" element={<Checkout />} />
+        <Route path="cart" element={<Cart />} />
         <Route path="login" element={<Login />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
         {/* old URL kept working: 52 = fridges category (dynamic page, brand logos link to brand pages) */}

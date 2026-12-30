@@ -219,7 +219,7 @@ function Header() {
                             <i className="fas fa-shopping-cart" aria-hidden="true"></i>
                             Оформление заказа
                           </Link>
-                          <Link to="/checkout" className="header-cart-view" onClick={cart.close}>
+                          <Link to="/cart" className="header-cart-view" onClick={cart.close}>
                             <i className="fas fa-eye" aria-hidden="true"></i>
                             Просмотр корзины
                           </Link>
