@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, Navigate, useLocation } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { formatPrice, useCart } from "./CartContext.jsx";
 import {
   applyCoupon,
@@ -34,9 +34,19 @@ function validate(form) {
 
 function Checkout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [couponOpen, setCouponOpen] = useState(false);
-  const addedNotice = location.state?.addedName ?? null;
+  // Captured once on mount: a reload must not bring it back, same as live's
+  // session flash message (shown once, then gone).
+  const [addedNotice] = useState(location.state?.addedName ?? null);
   const { items, subtotal, clearCart } = useCart();
+
+  useEffect(() => {
+    if (location.state?.addedName) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [form, setForm] = useState({
     firstName: "",
