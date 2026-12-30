@@ -110,7 +110,13 @@ function ProductDetailStickyBar({
         </div>
       )}
       <div className="ProductDetail-sticky-col">
-        <Link to="/checkout" className="ProductDetail-sticky-button" tabIndex={hidden ? -1 : undefined} onClick={onBuy}>
+        <Link
+          to="/checkout"
+          state={{ addedName: name }}
+          className="ProductDetail-sticky-button"
+          tabIndex={hidden ? -1 : undefined}
+          onClick={onBuy}
+        >
           КУПИТЬ
         </Link>
       </div>

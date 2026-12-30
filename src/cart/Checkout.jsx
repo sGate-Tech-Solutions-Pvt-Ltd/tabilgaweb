@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { formatPrice, useCart } from "./CartContext.jsx";
 import {
   applyCoupon,
@@ -33,7 +33,9 @@ function validate(form) {
 }
 
 function Checkout() {
+  const location = useLocation();
   const [couponOpen, setCouponOpen] = useState(false);
+  const addedNotice = location.state?.addedName ?? null;
   const { items, subtotal, clearCart } = useCart();
 
   const [form, setForm] = useState({
@@ -115,6 +117,12 @@ function Checkout() {
     }
   };
 
+  // As on tabilga.kg: visiting checkout with an empty cart (not an order just
+  // placed) bounces to the cart page instead of showing an empty form.
+  if (items.length === 0 && status !== "done") {
+    return <Navigate to="/cart" replace />;
+  }
+
   if (status === "done") {
     // Same title, notice and order-overview fields as tabilga.kg's own
     // WooCommerce order-received page.
@@ -189,6 +197,15 @@ function Checkout() {
           <h1 className="checkout-title">Checkout</h1>
 
           <div className="checkout-inner">
+            {addedNotice && (
+              <div className="woocommerce-message checkout-added-notice" role="alert">
+                <Link to="/cart" className="button wc-forward">
+                  Просмотр корзины
+                </Link>
+                Вы добавили «{addedNotice}» в корзину.
+              </div>
+            )}
+
             <p className="checkout-coupon-toggle">
               Есть купон?{" "}
               <button

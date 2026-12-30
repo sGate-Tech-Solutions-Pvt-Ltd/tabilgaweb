@@ -1950,6 +1950,138 @@ max-width: 1200px;margin: 0 auto;padding: 0 15px;
   margin: 0 auto;
 }
 
+.checkout-added-notice {
+  position: relative;
+  margin-bottom: 20px;
+  padding: 16px 150px 16px 20px;
+  border-radius: 4px;
+  background: #f0f6fc;
+  font-size: 14px;
+  line-height: 21.84px;
+  color: #243546;
+}
+
+.checkout-added-notice .wc-forward {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 3px;
+  background: #2449ce;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Cart page */
+.cart-layout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 30px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+  .cart-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cart-table-remove button {
+  border: 0;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: #8a9099;
+  cursor: pointer;
+}
+
+.cart-table-remove button:hover {
+  color: #ea192a;
+}
+
+.cart-table-product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+}
+
+.cart-table-product img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.cart-table-qty {
+  width: 60px;
+  padding: 6px;
+  border: 1px solid #ebeced;
+  border-radius: 3px;
+  text-align: center;
+}
+
+.cart-coupon-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.cart-coupon-row label {
+  font-size: 14px;
+  color: #8a9099;
+}
+
+.cart-coupon-row input[type="text"] {
+  flex: 1 1 160px;
+  padding: 8px 12px;
+  border: 1px solid #ebeced;
+  border-radius: 3px;
+}
+
+.cart-totals {
+  padding: 20px;
+  border: 1px solid #ebeced;
+  border-radius: 4px;
+}
+
+.cart-totals h3 {
+  margin: 0 0 15px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #243546;
+}
+
+.cart-totals-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid #ebeced;
+  font-size: 14px;
+  color: #8a9099;
+}
+
+.cart-totals-grand {
+  font-size: 16px;
+  font-weight: 700;
+  color: #243546;
+}
+
+.cart-totals .checkout-button {
+  display: flex;
+  width: 100%;
+  margin-top: 15px;
+}
+
 .checkout-coupon-toggle {
   margin: 0 0 5px;
   font-size: 20px;
