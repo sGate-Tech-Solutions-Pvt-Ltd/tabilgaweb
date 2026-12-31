@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -148,7 +149,7 @@ const liveCheckout = {
 
 const proxy = { ...liveHome, ...storeApi, ...wpApi, ...liveCheckout }
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [
     react(),
     tailwindcss(),
@@ -156,4 +157,20 @@ export default defineConfig({
   ],
   server: { proxy },
   preview: { proxy },
-})
+  // The SSR bundle runs in the Cloudflare Worker (worker/index.js), not old
+  // browsers — the client build's default target doesn't support top-level
+  // await, which src/api/ssrAccess.js relies on to keep node:async_hooks out
+  // of the client bundle.
+  build: isSsrBuild ? { target: 'esnext' } : undefined,
+  resolve: {
+    alias: isSsrBuild
+      ? {
+          // react-slick's dependency enquire.js touches `window` at module-import
+          // time — crashes the SSR build even though <Slider> itself is never
+          // rendered there (see src/components/ClientOnly.jsx). Swap in a stub
+          // for this build only; the client build keeps the real package.
+          'react-slick': fileURLToPath(new URL('./src/ssrStubs/react-slick.js', import.meta.url)),
+        }
+      : undefined,
+  },
+}))

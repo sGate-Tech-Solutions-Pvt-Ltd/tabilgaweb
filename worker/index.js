@@ -17,6 +17,11 @@
 
 import { issueCaptchaChallenge, submitCallback } from "./gfCallback.js";
 import { getPageMeta, injectPageMeta } from "./seoMeta.js";
+import { resolveStorefrontKind } from "./routeKind.js";
+import { injectSsrHtml } from "./ssrInject.js";
+// Built by `npm run build` (vite build --ssr src/entry-server.jsx --outDir
+// dist-ssr) — not vendored, must exist before `wrangler deploy`/`dev`.
+import { render as renderStorefront } from "../dist-ssr/entry-server.js";
 
 const STORE_API_PREFIX = "/store-api";
 const WP_API_PREFIX = "/wp-api";
@@ -243,7 +248,7 @@ export default {
     }
 
     if (request.method === "GET") {
-      const assetResponse = await env.ASSETS.fetch(request);
+      let assetResponse = await env.ASSETS.fetch(request);
       if (assetResponse.headers.get("content-type")?.includes("text/html")) {
         // Only the SPA shell (not_found_handling: "single-page-application"
         // in wrangler.toml serves it for any unmatched path) is HTML here;
@@ -252,6 +257,19 @@ export default {
           const res = await cachedProxy(new Request(targetUrl), targetUrl, CACHE_TTL_SECONDS.wp, ctx);
           return res.ok ? res.json() : null;
         };
+
+        const kind = await resolveStorefrontKind(url.pathname, url.searchParams, cachedJson).catch(() => "other");
+        if (kind !== "other") {
+          try {
+            const rendered = await renderStorefront(request);
+            assetResponse = injectSsrHtml(assetResponse, rendered);
+          } catch (error) {
+            // Fall through to the plain shell below rather than taking the
+            // whole page down over a server-render bug.
+            console.error("SSR render failed, serving shell instead", error);
+          }
+        }
+
         const meta = await getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
         if (meta) return injectPageMeta(assetResponse, meta, url.origin);
       }

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../api/sanitize.js";
 import Slider from "react-slick";
+import ClientOnly from "./ClientOnly.jsx";
 import "slick-carousel/slick/slick.css";
 import { getPageBySlug } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
@@ -18,7 +19,7 @@ import { usePageMeta } from "../seo/usePageMeta.js";
  * via `classes`), the same way the page looked before it was wired to the API.
  */
 function parseWidgets(html) {
-  const doc = new DOMParser().parseFromString(DOMPurify.sanitize(html), "text/html");
+  const doc = new DOMParser().parseFromString(sanitizeHtml(html), "text/html");
   const widgets = doc.querySelectorAll(
     ".elementor-widget-heading, .elementor-widget-text-editor, .elementor-widget-jet-table, .elementor-widget-image-carousel, .elementor-widget-jet-accordion",
   );
@@ -159,16 +160,18 @@ function Block({ block, classes }) {
   }
 
   if (block.type === "carousel") {
+    const slides = block.slides.map((slide, i) => (
+      <figure className={classes.slide} key={i}>
+        <img src={slide.src} alt={slide.alt} loading="lazy" />
+        <figcaption>{slide.caption}</figcaption>
+      </figure>
+    ));
     return (
       <div className={classes.slider}>
-        <Slider {...sliderSettings(classes)}>
-          {block.slides.map((slide, i) => (
-            <figure className={classes.slide} key={i}>
-              <img src={slide.src} alt={slide.alt} loading="lazy" />
-              <figcaption>{slide.caption}</figcaption>
-            </figure>
-          ))}
-        </Slider>
+        {/* Plain figures for SSR and the client's pre-hydrate render — see ClientOnly.jsx. */}
+        <ClientOnly fallback={<>{slides}</>}>
+          <Slider {...sliderSettings(classes)}>{slides}</Slider>
+        </ClientOnly>
       </div>
     );
   }
@@ -222,7 +225,7 @@ function WpPage({ slug, crumbLabel, path, classes }) {
   // above); others rely on the theme's default page-title display, which
   // isn't part of content.rendered at all — fall back to the page's own title.
   if (page && !blocks.some((b) => b.type === "pageTitle")) {
-    blocks.unshift({ type: "pageTitle", id: "page-title", html: DOMPurify.sanitize(page.title.rendered) });
+    blocks.unshift({ type: "pageTitle", id: "page-title", html: sanitizeHtml(page.title.rendered) });
   }
 
   usePageMeta({ title: crumbLabel });

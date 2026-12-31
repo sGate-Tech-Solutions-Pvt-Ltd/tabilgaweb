@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from "react-router";
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../api/sanitize.js";
 import {
   decodeHtml,
   featuredImageUrl,
@@ -144,7 +144,7 @@ function LotereyaDetails() {
 
                   <div
                     className="LotereyaDetails-content"
-                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(data.post.content.rendered) }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(data.post.content.rendered) }}
                   />
 
                   {data.tags.length > 0 && (

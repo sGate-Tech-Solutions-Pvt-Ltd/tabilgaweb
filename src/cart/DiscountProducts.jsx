@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import Slider from "react-slick";
 import SliderArrow from "./SliderArrow.jsx";
+import ClientOnly from "../components/ClientOnly.jsx";
 import "slick-carousel/slick/slick.css";
 import { decodeHtml, getProducts, priceHtml, productLink, useApi } from "../api/woocommerce.js";
 
@@ -43,6 +44,31 @@ function DiscountProducts({ excludeId }) {
 
   if (products.length === 0) return null;
 
+  const items = products.map((product) => {
+    const name = decodeHtml(product.name);
+    const image = product.images[0];
+    return (
+      <div key={product.id} className="ProductDetail-related-item">
+        <Link to={productLink(product)}>
+          {image && (
+            <img
+              src={image.thumbnail || image.src}
+              alt={image.alt || name}
+              width="300"
+              height="300"
+              loading="lazy"
+            />
+          )}
+          <span className="ProductDetail-related-title">{name}</span>
+        </Link>
+        <p
+          className="ProductDetail-related-price"
+          dangerouslySetInnerHTML={{ __html: priceHtml(product) }}
+        />
+      </div>
+    );
+  });
+
   return (
     <section className="ProductDetail-related">
       <div className="container">
@@ -51,32 +77,10 @@ function DiscountProducts({ excludeId }) {
         </div>
       </div>
       <div className="ProductDetail-related-slider">
-        <Slider {...relatedSettings}>
-          {products.map((product) => {
-            const name = decodeHtml(product.name);
-            const image = product.images[0];
-            return (
-              <div key={product.id} className="ProductDetail-related-item">
-                <Link to={productLink(product)}>
-                  {image && (
-                    <img
-                      src={image.thumbnail || image.src}
-                      alt={image.alt || name}
-                      width="300"
-                      height="300"
-                      loading="lazy"
-                    />
-                  )}
-                  <span className="ProductDetail-related-title">{name}</span>
-                </Link>
-                <p
-                  className="ProductDetail-related-price"
-                  dangerouslySetInnerHTML={{ __html: priceHtml(product) }}
-                />
-              </div>
-            );
-          })}
-        </Slider>
+        {/* Plain grid for SSR and the client's pre-hydrate render — see ClientOnly.jsx. */}
+        <ClientOnly fallback={<div className="ProductDetail-related-fallback">{items}</div>}>
+          <Slider {...relatedSettings}>{items}</Slider>
+        </ClientOnly>
       </div>
     </section>
   );

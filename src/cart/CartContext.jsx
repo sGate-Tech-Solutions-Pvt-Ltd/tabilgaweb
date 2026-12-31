@@ -11,6 +11,7 @@ const STORAGE_KEY = "tabilga-cart";
 const CartContext = createContext(null);
 
 function loadCart() {
+  if (typeof localStorage === "undefined") return []; // SSR: no cart in server-rendered markup
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     return Array.isArray(saved) ? saved.filter((item) => item && item.id != null) : [];

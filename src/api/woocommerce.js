@@ -1,10 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getSsrStore } from "./ssrAccess.js";
 
 // Through the /store-api proxy (vite.config.js in dev, worker/index.js in
 // production) rather than straight to tabilga.kg: GET reads there are cached
 // at the edge (products rarely change minute-to-minute), so repeat visits
 // don't re-hit the origin at all.
 const API_BASE = "/store-api";
+
+// window.location.origin in the browser; the request's own origin when
+// rendering inside the Worker (there's no window there) — see ssrContext.js.
+function getOrigin() {
+  if (typeof window !== "undefined") return window.location.origin;
+  const store = getSsrStore();
+  if (!store) throw new Error("getOrigin(): no SSR store (call this only inside render(request))");
+  return store.origin;
+}
 
 /*
  * Flattens nested params the way WordPress (PHP) reads them:
@@ -23,7 +33,7 @@ function appendParams(searchParams, value, key) {
 }
 
 async function fetchJson(path, params = {}, signal) {
-  const url = new URL(`${API_BASE}${path}`, window.location.origin);
+  const url = new URL(`${API_BASE}${path}`, getOrigin());
   Object.entries(params).forEach(([key, value]) => appendParams(url.searchParams, value, key));
 
   const res = await fetch(url, { signal });
@@ -54,7 +64,7 @@ export const getProductsByIds = (ids, signal) =>
 
 // Same product by slug: /products?slug=... returns an array
 export async function getProductBySlug(slug, signal) {
-  const url = new URL("/wp-api/product", window.location.origin);
+  const url = new URL("/wp-api/product", getOrigin());
   url.searchParams.set("slug", slug);
   url.searchParams.set("_fields", "id");
   const res = await fetch(url, { signal });
@@ -147,9 +157,15 @@ async function getAllPages(path, signal) {
 /*
  * Data that never changes during a visit is fetched once and shared
  * (header menu, home grid and category page all need the category list).
+ * In the browser this is one Map for the whole tab (unchanged behavior).
+ * During SSR, module state is shared by every in-flight request on the same
+ * Worker isolate, so it uses the current request's own store instead — see
+ * ssrContext.js.
  */
-const cache = new Map();
+const clientCache = new Map();
 function once(key, load) {
+  const store = getSsrStore();
+  const cache = store ? store.cache : clientCache;
   if (!cache.has(key)) {
     cache.set(key, load().catch((error) => {
       cache.delete(key); // allow a retry after a failure
@@ -243,16 +259,65 @@ export function tagLink(tag) {
   return `https://www.tabilga.kg/product-tag/${tag.slug}/`;
 }
 
+// Set by src/entry-client.jsx from window.__PRELOADED_STATE__ before the
+// first hydrate — see useApi() below.
+let clientPreload = null;
+export function setClientPreload(data) {
+  clientPreload = data;
+}
+
 /**
  * Fetches data on mount (and whenever `key` changes).
  * `fetcher` receives an AbortSignal so stale requests are cancelled.
  * Pass `key = null` to wait (e.g. until the data the request depends on is loaded).
+ *
+ * SSR: when rendering inside the Worker (src/entry-server.jsx), a cache miss
+ * for `key` kicks off `fetcher()` immediately (during render, not in an
+ * effect — effects never run server-side) and records it on the request's
+ * store so entry-server.jsx can await it and render again with the result.
+ * Client: the first hydrate reads the same resolved values out of
+ * window.__PRELOADED_STATE__ (seeded via setClientPreload above) instead of
+ * refetching data the server already fetched; every later mount/key change
+ * fetches normally, same as before this existed.
  */
 export function useApi(fetcher, key) {
-  const [state, setState] = useState({ data: null, loading: true, error: null });
+  const store = getSsrStore();
+
+  const [state, setState] = useState(() => {
+    if (key == null) return { data: null, loading: true, error: null };
+    if (store) {
+      const preloaded = store.preload.get(key);
+      if (preloaded !== undefined) return { data: preloaded, loading: false, error: null };
+    } else if (clientPreload && Object.prototype.hasOwnProperty.call(clientPreload, key)) {
+      const data = clientPreload[key];
+      delete clientPreload[key]; // one-time use: later mounts of this key fetch fresh, as before
+      return { data, loading: false, error: null };
+    }
+    return { data: null, loading: true, error: null };
+  });
+
+  // Only true for the very first client render when it started from preloaded
+  // data; used below to skip that one redundant effect-fetch after hydrate.
+  const hydratedRef = useRef(!store && state.loading === false);
+
+  if (store && key != null && !store.preload.has(key) && !store.inFlight.has(key)) {
+    store.inFlight.add(key);
+    // Same calling convention as the client effect below (fetcher(signal)) —
+    // some fetchers (e.g. Home.jsx's liveOr) read .aborted off it unconditionally.
+    store.pending.push(
+      fetcher(new AbortController().signal).then(
+        (data) => { store.preload.set(key, data); },
+        () => {}, // swallowed: component keeps showing "loading" this render; client retries on hydrate
+      ),
+    );
+  }
 
   useEffect(() => {
     if (key === null) return undefined;
+    if (hydratedRef.current) {
+      hydratedRef.current = false; // only skip the run right after hydration
+      return undefined;
+    }
     const controller = new AbortController();
     // keep the previous data visible while the next request runs
     setState((s) => ({ ...s, loading: true, error: null }));
@@ -274,11 +339,25 @@ export function useApi(fetcher, key) {
 
 /* ---------- helpers for rendering Store API data ---------- */
 
-// Product names come back with HTML entities (&#171; &#x1f697; ...)
+const NAMED_ENTITIES = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  laquo: "\u00AB", raquo: "\u00BB", mdash: "\u2014", ndash: "\u2013", hellip: "\u2026",
+};
+
+// Product names come back with HTML entities (&#171; &#x1f697; ...). No DOM
+// server-side (Worker, not a browser) to decode them the easy way, so that
+// path covers the entities tabilga.kg's content actually uses (same list as
+// worker/seoMeta.js's decodeEntities, kept in sync with it by hand).
 export function decodeHtml(html = "") {
-  const el = document.createElement("textarea");
-  el.innerHTML = html;
-  return el.value;
+  if (typeof document !== "undefined") {
+    const el = document.createElement("textarea");
+    el.innerHTML = html;
+    return el.value;
+  }
+  return html
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&([a-z]+);/gi, (match, name) => NAMED_ENTITIES[name.toLowerCase()] ?? match);
 }
 
 export function truncate(text, max = 45) {

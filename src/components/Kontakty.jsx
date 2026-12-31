@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../api/sanitize.js";
 import { getPageBySlug, fetchPageHtmlFresh } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import { usePageMeta } from "../seo/usePageMeta.js";
@@ -14,7 +14,7 @@ const CF7_FEEDBACK_URL = "https://www.tabilga.kg/wp-json/contact-form-7/v1/conta
  * so it stays hand-built here, same as before this page was wired to the API.
  */
 function parseContactInfo(html) {
-  const doc = new DOMParser().parseFromString(DOMPurify.sanitize(html), "text/html");
+  const doc = new DOMParser().parseFromString(sanitizeHtml(html), "text/html");
   const texts = [...doc.querySelectorAll(".elementor-widget-text-editor .elementor-text-editor")];
   const headings = [...doc.querySelectorAll(".elementor-widget-heading .elementor-heading-title")];
 
@@ -42,7 +42,7 @@ function parseContactInfo(html) {
  */
 function parseCf7Form(html) {
   const doc = new DOMParser().parseFromString(
-    DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, svgFilters: true } }),
+    sanitizeHtml(html, { USE_PROFILES: { html: true, svg: true, svgFilters: true } }),
     "text/html",
   );
   const form = doc.querySelector(".wpcf7-form");

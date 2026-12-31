@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../api/sanitize.js";
 import { getPageBySlug } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import Loader from "./Loader.jsx";
@@ -11,7 +11,7 @@ import { usePageMeta } from "../seo/usePageMeta.js";
 const ABOUT_SLUG = "о-компании";
 
 function parseAbout(html) {
-  const doc = new DOMParser().parseFromString(DOMPurify.sanitize(html), "text/html");
+  const doc = new DOMParser().parseFromString(sanitizeHtml(html), "text/html");
   const img = doc.querySelector(".elementor-widget-image img") || doc.querySelector("img");
   const title = doc.querySelector(".elementor-heading-title");
   const texts = [...doc.querySelectorAll(".elementor-text-editor")]
@@ -84,7 +84,7 @@ function AboutCompany() {
           <div className="aboutPage-info">
             <h1
               className="aboutPage-title"
-              dangerouslySetInnerHTML={{ __html: about.titleHtml || DOMPurify.sanitize(page.title.rendered) }}
+              dangerouslySetInnerHTML={{ __html: about.titleHtml || sanitizeHtml(page.title.rendered) }}
             />
             <div className="aboutPage-text" dangerouslySetInnerHTML={{ __html: about.textHtml }} />
           </div>

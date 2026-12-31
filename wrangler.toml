@@ -1,5 +1,8 @@
 name = "tabilgaweb"
 compatibility_date = "2026-12-17"
+# node:async_hooks (src/api/ssrContext.js — per-request state for the SSR
+# render in worker/render.js) needs this.
+compatibility_flags = ["nodejs_compat"]
 main = "worker/index.js"
 
 [assets]

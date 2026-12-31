@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from "react-router";
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../api/sanitize.js";
 import Slider from "react-slick";
+import ClientOnly from "./ClientOnly.jsx";
 import "slick-carousel/slick/slick.css";
 import {
   decodeHtml,
@@ -62,7 +63,7 @@ const gallerySettings = {
 // it needs its own widget-by-widget parse into the site's own
 // charitydetilsa-* classes, same approach as Dostavka/Arenda.
 function parseCharityContent(html) {
-  const sanitized = DOMPurify.sanitize(html, {
+  const sanitized = sanitizeHtml(html, {
     USE_PROFILES: { html: true },
     ADD_TAGS: ["iframe"],
     ADD_ATTR: ["allow", "allowfullscreen", "frameborder", "scrolling", "src", "title"],
@@ -243,15 +244,17 @@ function CharityDetails() {
                         );
                       }
                       if (block.type === "gallery") {
+                        const slides = block.images.map((image, i) => (
+                          <figure key={i} className="charitydetilsa-slide">
+                            <img src={image.src} alt={image.alt} loading="lazy" />
+                          </figure>
+                        ));
                         return (
                           <div className="charitydetilsa-gallery" key={block.id}>
-                            <Slider {...gallerySettings}>
-                              {block.images.map((image, i) => (
-                                <figure key={i} className="charitydetilsa-slide">
-                                  <img src={image.src} alt={image.alt} loading="lazy" />
-                                </figure>
-                              ))}
-                            </Slider>
+                            {/* Plain figures for SSR and the client's pre-hydrate render — see ClientOnly.jsx. */}
+                            <ClientOnly fallback={<>{slides}</>}>
+                              <Slider {...gallerySettings}>{slides}</Slider>
+                            </ClientOnly>
                           </div>
                         );
                       }

@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../api/sanitize.js";
 import { getPageBySlug } from "../api/wp.js";
 import { useApi } from "../api/woocommerce.js";
 import { usePageMeta } from "../seo/usePageMeta.js";
@@ -13,7 +13,7 @@ import { usePageMeta } from "../seo/usePageMeta.js";
  * rather than dumping the raw HTML through as one undifferentiated block.
  */
 function parseArenda(html) {
-  const doc = new DOMParser().parseFromString(DOMPurify.sanitize(html), "text/html");
+  const doc = new DOMParser().parseFromString(sanitizeHtml(html), "text/html");
   const container = doc.querySelector(".elementor-text-editor");
   if (!container) return [];
 

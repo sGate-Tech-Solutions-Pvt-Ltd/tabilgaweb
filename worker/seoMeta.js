@@ -55,7 +55,7 @@ function categoryPathOf(category) {
 
 const normalizePath = (path) => `/${path.toLowerCase().replace(/^\/+|\/+$/g, "")}/`;
 
-async function findCategoryByPath(pathname, cachedJson) {
+export async function findCategoryByPath(pathname, cachedJson) {
   const wanted = normalizePath(pathname);
   let page = 1;
   for (;;) {
@@ -73,7 +73,7 @@ async function findCategoryByPath(pathname, cachedJson) {
   }
 }
 
-async function findBySlug(endpoint, slug, fields, cachedJson) {
+export async function findBySlug(endpoint, slug, fields, cachedJson) {
   const url = `https://www.tabilga.kg/wp-json/wp/v2/${endpoint}?slug=${encodeURIComponent(slug)}&_fields=${fields}`;
   const [found] = (await cachedJson(url)) || [];
   return found ?? null;

@@ -1,4 +1,5 @@
 import { getProducts } from "./woocommerce.js";
+import { getSsrStore } from "./ssrAccess.js";
 
 /*
  * The products tabilga.kg's home page shows right now, block by block.
@@ -29,28 +30,58 @@ export function parseLiveHome(html) {
   return result;
 }
 
+// window.location.origin in the browser; the request's own origin when
+// rendering inside the Worker, where a bare "/live-home" has no implicit
+// base to resolve against (there's no window there) — see ssrContext.js.
+function liveHomeUrl() {
+  if (typeof window !== "undefined") return LIVE_HOME_URL;
+  const store = getSsrStore();
+  if (!store) throw new Error("liveHomeUrl(): no SSR store (call this only inside render(request))");
+  return new URL(LIVE_HOME_URL, store.origin).toString();
+}
+
+function fetchLiveHome() {
+  // AbortSignal.timeout: a stalled connection would otherwise leave this
+  // fetch pending forever (plain fetch has no timeout of its own), hanging
+  // every caller that awaits it (Home.jsx's liveOr has its own timeout too,
+  // but aborting here also lets a retry start instead of leaving a dead
+  // request running in the background indefinitely).
+  return fetch(liveHomeUrl(), { headers: { Accept: "text/html" }, signal: AbortSignal.timeout(8000) })
+    .then((res) => {
+      if (!res.ok) throw new Error(`live home: ${res.status}`);
+      return res.text();
+    })
+    .then(parseLiveHome);
+}
+
 // One fetch of the live page shared by both home sections (kept 1 minute).
-let cached = null;
+// In the browser this is one cache for the whole tab (unchanged behavior);
+// during SSR it's scoped to the current request's own store instead, since
+// module state is shared by every in-flight request on the same Worker
+// isolate — see ssrContext.js.
+let clientCached = null;
 export function getLiveHomeIds() {
-  if (!cached || Date.now() - cached.at > 60_000) {
-    // AbortSignal.timeout: a stalled connection would otherwise leave this
-    // fetch pending forever (plain fetch has no timeout of its own), hanging
-    // every caller that awaits it (Home.jsx's liveOr has its own timeout too,
-    // but aborting here also lets a retry start instead of leaving a dead
-    // request running in the background indefinitely).
-    const promise = fetch(LIVE_HOME_URL, { headers: { Accept: "text/html" }, signal: AbortSignal.timeout(8000) })
-      .then((res) => {
-        if (!res.ok) throw new Error(`live home: ${res.status}`);
-        return res.text();
-      })
-      .then(parseLiveHome)
-      .catch((error) => {
-        cached = null; // allow a retry
+  const store = getSsrStore();
+
+  if (store) {
+    const key = "liveHomeIds";
+    if (!store.cache.has(key)) {
+      store.cache.set(key, fetchLiveHome().catch((error) => {
+        store.cache.delete(key);
         throw error;
-      });
-    cached = { at: Date.now(), promise };
+      }));
+    }
+    return store.cache.get(key);
   }
-  return cached.promise;
+
+  if (!clientCached || Date.now() - clientCached.at > 60_000) {
+    const promise = fetchLiveHome().catch((error) => {
+      clientCached = null; // allow a retry
+      throw error;
+    });
+    clientCached = { at: Date.now(), promise };
+  }
+  return clientCached.promise;
 }
 
 /** Products by id, in the given order (ids may repeat: both side columns show the same two). */

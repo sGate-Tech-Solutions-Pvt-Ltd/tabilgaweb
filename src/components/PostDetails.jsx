@@ -11,7 +11,11 @@ import Loader from "./Loader.jsx";
 function PostDetails() {
   const { slug } = useParams();
 
-  const { data: post, error } = useApi(() => getPostBySlug(slug), slug);
+  // A distinct key from LotereyaDetails/CharityDetails' own `slug`-keyed
+  // useApi call below (SSR's preload cache is shared across components by
+  // key alone, and the two calls return different shapes — a raw post here
+  // vs. a post wrapped with extras there — so they must not collide).
+  const { data: post, error } = useApi(() => getPostBySlug(slug), `post-or-category:${slug}`);
   const { data: lotereyaId } = useApi(() => getCategoryIdBySlug("lotereya"), "category-id:lotereya");
   const { data: charityId } = useApi(() => getCategoryIdBySlug("charity"), "category-id:charity");
 

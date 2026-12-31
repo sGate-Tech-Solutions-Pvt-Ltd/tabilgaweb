@@ -2,12 +2,23 @@
  * Blog (WordPress posts) on tabilga.kg: /charity/, /lotereya/ and their posts.
  * WordPress REST API: /wp-json/wp/v2/...
  */
+import { getSsrStore } from "./ssrAccess.js";
+
 // Through the /wp-api proxy (vite.config.js in dev, worker/index.js in
 // production), cached at the edge instead of hitting tabilga.kg directly.
 const WP_BASE = "/wp-api";
 
+// window.location.origin in the browser; the request's own origin when
+// rendering inside the Worker (there's no window there) — see ssrContext.js.
+function getOrigin() {
+  if (typeof window !== "undefined") return window.location.origin;
+  const store = getSsrStore();
+  if (!store) throw new Error("getOrigin(): no SSR store (call this only inside render(request))");
+  return store.origin;
+}
+
 async function wp(path, params = {}, signal) {
-  const url = new URL(`${WP_BASE}${path}`, window.location.origin);
+  const url = new URL(`${WP_BASE}${path}`, getOrigin());
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, value);
   });
@@ -20,20 +31,37 @@ async function wp(path, params = {}, signal) {
   };
 }
 
-// Fetched once per visit (the router needs them to tell /charity/ from a product URL).
-let categoriesPromise = null;
+// Fetched once per visit (the router needs them to tell /charity/ from a
+// product URL). In the browser this is one promise for the whole tab
+// (unchanged behavior); during SSR it's scoped to the current request's own
+// store instead, since module state is shared by every in-flight request on
+// the same Worker isolate — see ssrContext.js.
+let clientCategoriesPromise = null;
 
 /** Blog categories: [{ id, name, slug, count, link }] (empty ones left out) */
 export function getPostCategories() {
-  if (!categoriesPromise) {
-    categoriesPromise = wp("/categories", { per_page: 100, hide_empty: true, _fields: "id,name,slug,count,link" })
-      .then((r) => r.data)
-      .catch((error) => {
-        categoriesPromise = null; // allow a retry
+  const store = getSsrStore();
+  const load = () =>
+    wp("/categories", { per_page: 100, hide_empty: true, _fields: "id,name,slug,count,link" }).then((r) => r.data);
+
+  if (store) {
+    const key = "postCategories";
+    if (!store.cache.has(key)) {
+      store.cache.set(key, load().catch((error) => {
+        store.cache.delete(key);
         throw error;
-      });
+      }));
+    }
+    return store.cache.get(key);
   }
-  return categoriesPromise;
+
+  if (!clientCategoriesPromise) {
+    clientCategoriesPromise = load().catch((error) => {
+      clientCategoriesPromise = null; // allow a retry
+      throw error;
+    });
+  }
+  return clientCategoriesPromise;
 }
 
 const POST_FIELDS = "id,date,slug,link,title,excerpt,content,categories,_links,_embedded";

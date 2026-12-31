@@ -1,31 +1,38 @@
 // WordPress core REST API (distinct from the WooCommerce Store API in woocommerce.js).
 // Used for ordinary content pages (Dostavka, Tseny, ...) that are edited in WP as
 // Elementor pages, so `content.rendered` is Elementor-generated HTML.
+import { getSsrStore } from "./ssrAccess.js";
+import { scopedCache, cachedPromise } from "./scopedCache.js";
+
 // Through the /wp-api proxy (vite.config.js in dev, worker/index.js in
 // production), which caches these GET reads at the edge, instead of hitting
 // tabilga.kg straight from the browser on every visit.
 const WP_API_BASE = "/wp-api";
 
-// A page's content never changes during a visit, so fetch it once and share it.
-const cache = new Map();
+// window.location.origin in the browser; the request's own origin when
+// rendering inside the Worker, where a bare relative path has no implicit
+// base to resolve against (there's no window there) — see ssrContext.js.
+function getOrigin() {
+  if (typeof window !== "undefined") return window.location.origin;
+  const store = getSsrStore();
+  if (!store) throw new Error("getOrigin(): no SSR store (call this only inside render(request))");
+  return store.origin;
+}
 
+function wpFetch(path, init) {
+  return fetch(new URL(`${WP_API_BASE}${path}`, getOrigin()), init);
+}
+
+// A page's content never changes during a visit, so fetch it once and share it.
 // Not abortable: the fetch is cached and shared across callers, so it must
 // outlive any single caller's AbortSignal (e.g. React Strict Mode's
 // mount/unmount/remount, which would otherwise abort it for everyone).
 export function getPageBySlug(slug) {
-  if (!cache.has(slug)) {
-    const promise = fetchPageBySlug(slug).catch((error) => {
-      cache.delete(slug); // allow a retry after a failure
-      throw error;
-    });
-    cache.set(slug, promise);
-  }
-  return cache.get(slug);
+  return cachedPromise("page", slug, () => fetchPageBySlug(slug));
 }
 
 async function fetchPageBySlug(slug) {
-  const url = `${WP_API_BASE}/pages?slug=${encodeURIComponent(slug)}&_fields=id,slug,title,content`;
-  const res = await fetch(url);
+  const res = await wpFetch(`/pages?slug=${encodeURIComponent(slug)}&_fields=id,slug,title,content`);
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const [page] = await res.json();
   if (!page) throw new Error(`Page not found: ${slug}`);
@@ -44,24 +51,14 @@ export async function fetchPageHtmlFresh(slug) {
 /* ---------- blog posts (e.g. the Лотерея/Lottery menu page, a post category, not a page) ---------- */
 
 // A category's id never changes, so resolve slug -> id once and share it.
-const categoryIdCache = new Map();
-
 export function getCategoryIdBySlug(slug) {
-  if (!categoryIdCache.has(slug)) {
-    const promise = (async () => {
-      const url = `${WP_API_BASE}/categories?slug=${encodeURIComponent(slug)}&_fields=id`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
-      const [category] = await res.json();
-      if (!category) throw new Error(`Category not found: ${slug}`);
-      return category.id;
-    })().catch((error) => {
-      categoryIdCache.delete(slug);
-      throw error;
-    });
-    categoryIdCache.set(slug, promise);
-  }
-  return categoryIdCache.get(slug);
+  return cachedPromise("categoryId", slug, async () => {
+    const res = await wpFetch(`/categories?slug=${encodeURIComponent(slug)}&_fields=id`);
+    if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
+    const [category] = await res.json();
+    if (!category) throw new Error(`Category not found: ${slug}`);
+    return category.id;
+  });
 }
 
 // { posts, totalPages }. Not cached: pagination (and the month filter) means
@@ -77,7 +74,7 @@ export async function getPostsByCategory(categorySlug, { page = 1, perPage = 10,
   });
   if (after) params.set("after", after);
   if (before) params.set("before", before);
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const posts = await res.json();
   const totalPages = Number(res.headers.get("X-WP-TotalPages")) || 1;
@@ -94,7 +91,7 @@ export async function getCategoryArchive(categorySlug, { signal } = {}) {
     per_page: "100",
     _fields: "date",
   });
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const posts = await res.json();
 
@@ -142,7 +139,7 @@ export async function getPopularTags({ limit = 6, signal } = {}) {
     per_page: String(limit * 2), // pad: some tags come back with count 0 and are filtered out
     _fields: "id,name,slug,count",
   });
-  const res = await fetch(`${WP_API_BASE}/tags?${params}`, { signal });
+  const res = await wpFetch(`/tags?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const tags = await res.json();
   return tags.filter((tag) => tag.count > 0).slice(0, limit);
@@ -157,7 +154,7 @@ export async function getPostsByDateRange({ page = 1, perPage = 10, after, befor
   });
   if (after) params.set("after", after);
   if (before) params.set("before", before);
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const posts = await res.json();
   const totalPages = Number(res.headers.get("X-WP-TotalPages")) || 1;
@@ -170,7 +167,7 @@ export async function getRecentPosts({ limit = 5, signal } = {}) {
     per_page: String(limit),
     _fields: "id,slug,title",
   });
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   return res.json();
 }
@@ -179,7 +176,7 @@ export async function getRecentPosts({ limit = 5, signal } = {}) {
 // cover them all), for the date-archive page's "Архивы" widget.
 export async function getSiteArchive({ signal } = {}) {
   const params = new URLSearchParams({ per_page: "100", _fields: "date" });
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const posts = await res.json();
 
@@ -188,19 +185,14 @@ export async function getSiteArchive({ signal } = {}) {
   return [...months].sort((a, b) => (a < b ? 1 : -1));
 }
 
-const tagSlugCache = new Map();
-
 // For a tag-archive page (/tag/:slug): resolves the tag record by slug,
 // matching WP's own /tag/<slug>/ permalink (slug is percent-encoded Cyrillic).
 export function getTagBySlug(slug) {
-  if (!tagSlugCache.has(slug)) {
-    const promise = fetch(`${WP_API_BASE}/tags?slug=${encodeURIComponent(slug)}&_fields=id,name,slug,count`)
+  return cachedPromise("tagBySlug", slug, () =>
+    wpFetch(`/tags?slug=${encodeURIComponent(slug)}&_fields=id,name,slug,count`)
       .then((res) => (res.ok ? res.json() : []))
       .then((tags) => tags[0] || null)
-      .catch(() => null);
-    tagSlugCache.set(slug, promise);
-  }
-  return tagSlugCache.get(slug);
+      .catch(() => null));
 }
 
 // { posts, totalPages }. Not cached, same as getPostsByCategory: pagination
@@ -212,34 +204,23 @@ export async function getPostsByTag(tagId, { page = 1, perPage = 10, signal } = 
     per_page: String(perPage),
     _fields: "id,slug,title,excerpt,date,author,featured_media",
   });
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const posts = await res.json();
   const totalPages = Number(res.headers.get("X-WP-TotalPages")) || 1;
   return { posts, totalPages };
 }
 
-const postCache = new Map();
-
 export function getPostBySlug(slug) {
-  if (!postCache.has(slug)) {
-    const promise = (async () => {
-      const url = `${WP_API_BASE}/posts?slug=${encodeURIComponent(slug)}&_fields=id,slug,title,content,date,author,featured_media,tags,categories`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
-      const [post] = await res.json();
-      if (!post) throw new Error(`Post not found: ${slug}`);
-      return post;
-    })().catch((error) => {
-      postCache.delete(slug);
-      throw error;
-    });
-    postCache.set(slug, promise);
-  }
-  return postCache.get(slug);
+  return cachedPromise("post", slug, async () => {
+    const url = `/posts?slug=${encodeURIComponent(slug)}&_fields=id,slug,title,content,date,author,featured_media,tags,categories`;
+    const res = await wpFetch(url);
+    if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
+    const [post] = await res.json();
+    if (!post) throw new Error(`Post not found: ${slug}`);
+    return post;
+  });
 }
-
-const tagsByIdsCache = new Map();
 
 // Resolves a post's own `tags` id array into {id,name,slug} objects, for the
 // tag chips shown under a post's content (distinct from getPopularTags'
@@ -247,13 +228,10 @@ const tagsByIdsCache = new Map();
 export function getTagsByIds(ids) {
   if (!ids || ids.length === 0) return Promise.resolve([]);
   const key = [...ids].sort((a, b) => a - b).join(",");
-  if (!tagsByIdsCache.has(key)) {
-    const promise = fetch(`${WP_API_BASE}/tags?include=${key}&_fields=id,name,slug`)
+  return cachedPromise("tagsByIds", key, () =>
+    wpFetch(`/tags?include=${key}&_fields=id,name,slug`)
       .then((res) => (res.ok ? res.json() : []))
-      .catch(() => []);
-    tagsByIdsCache.set(key, promise);
-  }
-  return tagsByIdsCache.get(key);
+      .catch(() => []));
 }
 
 // The chronologically-adjacent post in the same category (WP's own
@@ -270,7 +248,7 @@ export async function getAdjacentPost(categorySlug, date, direction, { signal } 
     _fields: "id,slug,title",
   });
   params.set(older ? "before" : "after", date);
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const [post] = await res.json();
   return post || null;
@@ -278,42 +256,33 @@ export async function getAdjacentPost(categorySlug, date, direction, { signal } 
 
 // `_embed` 500s on this site (a broken plugin integration), so featured
 // images and author names are fetched separately, one small request each.
-const mediaCache = new Map();
-
 export function getMediaById(id) {
   if (!id) return Promise.resolve(null);
-  if (!mediaCache.has(id)) {
-    const promise = fetch(`${WP_API_BASE}/media/${id}?_fields=source_url,media_details`)
+  return cachedPromise("media", id, () =>
+    wpFetch(`/media/${id}?_fields=source_url,media_details`)
       .then((res) => (res.ok ? res.json() : null))
-      .catch(() => null);
-    mediaCache.set(id, promise);
-  }
-  return mediaCache.get(id);
+      .catch(() => null));
 }
-
-const userCache = new Map();
 
 export function getUserById(id) {
   if (!id) return Promise.resolve(null);
-  if (!userCache.has(id)) {
-    const promise = fetch(`${WP_API_BASE}/users/${id}?_fields=id,name,slug`)
+  return cachedPromise("user", id, () =>
+    wpFetch(`/users/${id}?_fields=id,name,slug`)
       .then((res) => (res.ok ? res.json() : null))
-      .catch(() => null);
-    userCache.set(id, promise);
-  }
-  return userCache.get(id);
+      .catch(() => null));
 }
 
 // Batched versions of getMediaById/getUserById: one request for a whole list
 // of posts' featured images (or authors) instead of one per post, which,
-// chained across a 10-post page, made listing pages slow. Shares mediaCache/
-// userCache with the singular lookups above, so either path fills the other's
-// cache.
+// chained across a 10-post page, made listing pages slow. Shares the "media"/
+// "user" caches with the singular lookups above, so either path fills the
+// other's cache.
 export async function getMediaByIds(ids) {
+  const mediaCache = scopedCache("media");
   const uniqueIds = [...new Set((ids || []).filter(Boolean))];
   const missing = uniqueIds.filter((id) => !mediaCache.has(id));
   if (missing.length > 0) {
-    const promise = fetch(`${WP_API_BASE}/media?include=${missing.join(",")}&_fields=id,source_url,media_details`)
+    const promise = wpFetch(`/media?include=${missing.join(",")}&_fields=id,source_url,media_details`)
       .then((res) => (res.ok ? res.json() : []))
       .catch(() => []);
     missing.forEach((id) => mediaCache.set(id, promise.then((list) => list.find((m) => m.id === id) ?? null)));
@@ -323,10 +292,11 @@ export async function getMediaByIds(ids) {
 }
 
 export async function getUserByIds(ids) {
+  const userCache = scopedCache("user");
   const uniqueIds = [...new Set((ids || []).filter(Boolean))];
   const missing = uniqueIds.filter((id) => !userCache.has(id));
   if (missing.length > 0) {
-    const promise = fetch(`${WP_API_BASE}/users?include=${missing.join(",")}&_fields=id,name,slug`)
+    const promise = wpFetch(`/users?include=${missing.join(",")}&_fields=id,name,slug`)
       .then((res) => (res.ok ? res.json() : []))
       .catch(() => []);
     missing.forEach((id) => userCache.set(id, promise.then((list) => list.find((u) => u.id === id) ?? null)));
@@ -355,26 +325,17 @@ export async function attachPostExtras(posts, signal) {
   });
 }
 
-const userBySlugCache = new Map();
-
 // For an internal author-archive page (/author/:slug): resolves the WP user
 // record (id, name, description) by their author-page slug.
 export function getUserBySlug(slug) {
-  if (!userBySlugCache.has(slug)) {
-    const promise = (async () => {
-      const url = `${WP_API_BASE}/users?slug=${encodeURIComponent(slug)}&_fields=id,name,description,link`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
-      const [user] = await res.json();
-      if (!user) throw new Error(`User not found: ${slug}`);
-      return user;
-    })().catch((error) => {
-      userBySlugCache.delete(slug);
-      throw error;
-    });
-    userBySlugCache.set(slug, promise);
-  }
-  return userBySlugCache.get(slug);
+  return cachedPromise("userBySlug", slug, async () => {
+    const url = `/users?slug=${encodeURIComponent(slug)}&_fields=id,name,description,link`;
+    const res = await wpFetch(url);
+    if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
+    const [user] = await res.json();
+    if (!user) throw new Error(`User not found: ${slug}`);
+    return user;
+  });
 }
 
 // { posts, totalPages }. Not cached, same as getPostsByCategory: pagination
@@ -388,7 +349,7 @@ export async function getPostsByAuthor(authorId, { page = 1, perPage = 10, after
   });
   if (after) params.set("after", after);
   if (before) params.set("before", before);
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const posts = await res.json();
   const totalPages = Number(res.headers.get("X-WP-TotalPages")) || 1;
@@ -402,7 +363,7 @@ export async function getAuthorArchive(authorId, { signal } = {}) {
     per_page: "100",
     _fields: "date",
   });
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const posts = await res.json();
 
@@ -425,6 +386,8 @@ export function featuredImageUrl(media, sizeKey = "kava-thumb-l") {
 
 // Post titles/excerpts carry numeric HTML entities (emoji) and, for
 // excerpts, a wrapping <p>; decoding through the DOM handles both at once.
+// DOMParser is a real browser global, or src/entry-server.jsx's linkedom
+// polyfill when rendering inside the Worker (no DOM there otherwise).
 export function decodeHtml(html) {
   return new DOMParser().parseFromString(html, "text/html").documentElement.textContent || "";
 }
@@ -440,7 +403,7 @@ export async function searchSite({ query, page = 1, perPage = 10, signal } = {})
     per_page: String(perPage),
     _fields: "id,title,url,type,subtype",
   });
-  const res = await fetch(`${WP_API_BASE}/search?${params}`, { signal });
+  const res = await wpFetch(`/search?${params}`, { signal });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   const results = await res.json();
   const totalPages = Number(res.headers.get("X-WP-TotalPages")) || 1;
@@ -450,7 +413,7 @@ export async function searchSite({ query, page = 1, perPage = 10, signal } = {})
 // For a search result with subtype "post": full post fields for rendering
 // the result card (excerpt, date, author, image).
 export async function getPostById(id, signal) {
-  const res = await fetch(`${WP_API_BASE}/posts/${id}?_fields=id,slug,title,excerpt,date,author,featured_media`, { signal });
+  const res = await wpFetch(`/posts/${id}?_fields=id,slug,title,excerpt,date,author,featured_media`, { signal });
   if (!res.ok) return null;
   return res.json();
 }
@@ -465,7 +428,7 @@ export async function getPostsByIds(ids, signal) {
     per_page: String(ids.length),
     _fields: "id,slug,title,excerpt,date,author,featured_media",
   });
-  const res = await fetch(`${WP_API_BASE}/posts?${params}`, { signal });
+  const res = await wpFetch(`/posts?${params}`, { signal });
   if (!res.ok) return [];
   return res.json();
 }
@@ -480,7 +443,7 @@ export async function getPagesByIds(ids, signal) {
     per_page: String(ids.length),
     _fields: "id,slug,title,content",
   });
-  const res = await fetch(`${WP_API_BASE}/pages?${params}`, { signal });
+  const res = await wpFetch(`/pages?${params}`, { signal });
   if (!res.ok) return [];
   return res.json();
 }
