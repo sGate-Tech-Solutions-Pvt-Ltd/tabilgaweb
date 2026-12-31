@@ -32,17 +32,6 @@ async function refresh(targetUrl, ttlMs, cache, cacheKey, signal) {
   return toCache;
 }
 
-// Temporary cache hit/miss diagnostics (see entry-server.jsx / X-Debug-Timing
-// in worker/index.js) — logs which targetUrl each miss/stale was for, since
-// category/product pages stayed consistently slow even on repeat requests
-// after the stale-while-revalidate fix, unlike the home page. Remove once
-// diagnosed.
-function logCache(label, targetUrl) {
-  const store = getSsrStore();
-  if (!store) return;
-  (store.cacheLog ||= []).push(`${label}:${targetUrl}`);
-}
-
 export async function ssrCachedFetch(targetUrl, { ttlMs, signal } = {}) {
   const cache = caches.default;
   const cacheKey = new Request(targetUrl, { method: "GET" });
@@ -57,18 +46,14 @@ export async function ssrCachedFetch(targetUrl, { ttlMs, signal } = {}) {
       // live tabilga.kg round trip (TTLs are 60–300s; with sparse traffic
       // nearly every visit lands outside that window), which is what made
       // every SSR'd page slow in production.
-      logCache("stale", targetUrl);
       const ctx = getSsrStore()?.ctx;
       const reload = refresh(targetUrl, ttlMs, cache, cacheKey, signal).catch(() => {});
       if (ctx) ctx.waitUntil(reload);
-    } else {
-      logCache("hit", targetUrl);
     }
     return cached;
   }
 
   // No entry at all yet (first-ever request for this URL): nothing to serve
   // stale, so this one has to wait on the real fetch.
-  logCache("miss", targetUrl);
   return refresh(targetUrl, ttlMs, cache, cacheKey, signal);
 }
