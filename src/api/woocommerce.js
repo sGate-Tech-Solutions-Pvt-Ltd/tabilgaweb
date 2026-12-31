@@ -307,7 +307,13 @@ export function useApi(fetcher, key) {
     store.pending.push(
       fetcher(new AbortController().signal).then(
         (data) => { store.preload.set(key, data); },
-        () => {}, // swallowed: component keeps showing "loading" this render; client retries on hydrate
+        // Swallowed: component keeps showing "loading" this render; client
+        // retries on hydrate. Recorded in store.debug (temporary SSR
+        // diagnostics — worker/ssrInject.js surfaces this as an HTML
+        // comment so a production-only failure is visible via view-source
+        // without needing Cloudflare log access) so a silent failure here
+        // isn't invisible.
+        (error) => { (store.debug ||= []).push(`${key}: ${error?.stack || error?.message || error}`); },
       ),
     );
   }
