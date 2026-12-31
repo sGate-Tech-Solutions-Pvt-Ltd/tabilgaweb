@@ -51,6 +51,80 @@ const STALE_STORAGE_TTL_SECONDS = 3600;
 // one of them can warm the cache for the next one.
 const SSR_RENDER_BUDGET_MS = 4000;
 
+// How long a fully-rendered SSR page (HTML + meta, post-injection) stays
+// fresh in its own edge-cache entry, keyed by this Worker's own request URL
+// — distinct from CACHE_TTL_SECONDS above, which caches the raw tabilga.kg
+// *data* a render consumes. Caching the rendered page itself means a repeat
+// visit is served instantly without redoing any of that render's own cache
+// lookups (each a real, if fast, Cache API round trip) or React work, and —
+// unlike the data cache alone — guarantees real SSR content shows up in
+// view-source whenever *any* earlier visitor warmed this exact URL, instead
+// of only when every one of that render's several data fetches happens to
+// still be warm at once.
+const PAGE_CACHE_TTL_MS = 120_000;
+
+async function buildFullPage(request, url, ctx, assetResponse, cachedJson) {
+  const rendered = await renderStorefront(request, ctx);
+  let page = injectSsrHtml(assetResponse, rendered);
+  const meta = await getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
+  if (meta) page = injectPageMeta(page, meta, url.origin);
+  return page;
+}
+
+/*
+ * Serves a storefront page (home/category/product/...) from its own
+ * full-page edge cache when possible, so a repeat visit — by anyone,
+ * crawler or real visitor — gets real SSR content instantly rather than
+ * redoing the whole render (and its several per-fetch cache lookups) on
+ * every single request. Falls back to a live render raced against
+ * SSR_RENDER_BUDGET_MS when nothing's cached yet, and finally to the plain
+ * shell + meta if even that doesn't finish in time — same guarantee as
+ * before: no visitor ever waits long, this only adds a faster common case.
+ */
+async function servePage(request, url, ctx, assetResponse, cachedJson) {
+  const cache = caches.default;
+  const pageCacheKey = new Request(request.url, { method: "GET" });
+  const cachedPage = await cache.match(pageCacheKey);
+  const freshUntil = cachedPage ? Number(cachedPage.headers.get("X-Fresh-Until")) || 0 : 0;
+
+  if (cachedPage && Date.now() <= freshUntil) return cachedPage;
+
+  const build = async () => {
+    const page = await buildFullPage(request, url, ctx, assetResponse.clone(), cachedJson);
+    const buffer = await page.clone().arrayBuffer();
+    const headers = new Headers(page.headers);
+    headers.set("Cache-Control", `public, max-age=${STALE_STORAGE_TTL_SECONDS}`);
+    headers.set("X-Fresh-Until", String(Date.now() + PAGE_CACHE_TTL_MS));
+    const toCache = new Response(buffer, { status: page.status, headers });
+    await cache.put(pageCacheKey, toCache.clone());
+    return toCache;
+  };
+
+  if (cachedPage) {
+    // Stale, not missing: serve it immediately (as cachedProxy/ssrFetch.js
+    // do for the data layer) and refresh in the background.
+    ctx.waitUntil(build().catch((error) => console.error("SSR page refresh failed", error)));
+    return cachedPage;
+  }
+
+  // Nothing cached at all yet: race the real build against the time
+  // budget. If it wins, this visitor gets real content *and* it's cached
+  // for everyone after them; if the budget runs out first, let it keep
+  // going in the background and fall back to the plain shell for now.
+  const buildPromise = build().catch((error) => {
+    console.error("SSR render failed, serving shell instead", error);
+    return null;
+  });
+  const timeout = new Promise((resolve) => setTimeout(resolve, SSR_RENDER_BUDGET_MS, null));
+  const page = await Promise.race([buildPromise, timeout]);
+  if (page) return page;
+
+  ctx.waitUntil(buildPromise);
+  const meta = await getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
+  if (meta) return injectPageMeta(assetResponse, meta, url.origin);
+  return assetResponse;
+}
+
 async function refreshCache(request, targetUrl, ttlSeconds, cache, cacheKey) {
   const response = await proxy(request, targetUrl);
   if (response.status === 200) {
@@ -273,29 +347,7 @@ export default {
         };
 
         const kind = await resolveStorefrontKind(url.pathname, url.searchParams, cachedJson).catch(() => "other");
-        if (kind !== "other") {
-          // A page this Worker has never rendered before (or whose cached
-          // tabilga.kg data just expired) pays a real multi-second cost
-          // fetching it live — fine for the one-time first visit to warm
-          // the cache, not fine to make every visitor wait on. Cap how
-          // long a request waits for SSR and fall back to the plain
-          // (instant) shell past that; the render keeps running in the
-          // background via ctx.waitUntil so its cache writes still land
-          // for the next visitor even when this one doesn't wait for it.
-          const renderPromise = renderStorefront(request, ctx).catch((error) => {
-            // Fall through to the plain shell below rather than taking the
-            // whole page down over a server-render bug.
-            console.error("SSR render failed, serving shell instead", error);
-            return null;
-          });
-          const timeout = new Promise((resolve) => setTimeout(resolve, SSR_RENDER_BUDGET_MS, null));
-          const rendered = await Promise.race([renderPromise, timeout]);
-          if (rendered) {
-            assetResponse = injectSsrHtml(assetResponse, rendered);
-          } else {
-            ctx.waitUntil(renderPromise);
-          }
-        }
+        if (kind !== "other") return servePage(request, url, ctx, assetResponse, cachedJson);
 
         const meta = await getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
         if (meta) return injectPageMeta(assetResponse, meta, url.origin);
