@@ -65,22 +65,41 @@ function categoryPathOf(category) {
 
 const normalizePath = (path) => `/${path.toLowerCase().replace(/^\/+|\/+$/g, "")}/`;
 
+const CATEGORY_PAGE_SIZE = 100;
+// index.js's WARM_URLS currently pre-warms pages 1-3 (272 categories as of
+// this writing); a small margin above that so growth doesn't silently regress
+// this back to missing categories, without re-introducing an open-ended loop.
+const MAX_CATEGORY_PAGES = 5;
+
+const matchInPage = (categories, wanted) =>
+  categories?.find((c) => {
+    const p = categoryPathOf(c);
+    return p && normalizePath(p) === wanted;
+  }) ?? null;
+
 export async function findCategoryByPath(pathname, cachedJson) {
   const wanted = normalizePath(pathname);
-  let page = 1;
-  for (;;) {
-    const categories = await cachedJson(
-      `https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=100&page=${page}`,
-    );
-    if (!categories?.length) return null;
-    const found = categories.find((c) => {
-      const p = categoryPathOf(c);
-      return p && normalizePath(p) === wanted;
-    });
+  const categoryUrl = (page) =>
+    `https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=${CATEGORY_PAGE_SIZE}&page=${page}`;
+
+  // Page 1 first, awaited alone: it tells us whether a 2nd page can even
+  // exist. Only then fetch the rest — in parallel, not one after another
+  // (see woocommerce.js's getAllPages for the same pattern) — since a cold
+  // cache otherwise means N sequential ~2s round trips just to confirm a
+  // category exists, easily busting the SSR time budget on its own.
+  const page1 = await cachedJson(categoryUrl(1));
+  if (!page1?.length) return null;
+  const foundOnPage1 = matchInPage(page1, wanted);
+  if (foundOnPage1) return foundOnPage1;
+  if (page1.length < CATEGORY_PAGE_SIZE) return null;
+
+  const pageNumbers = Array.from({ length: MAX_CATEGORY_PAGES - 1 }, (_, i) => i + 2);
+  const restPages = await Promise.all(pageNumbers.map((page) => cachedJson(categoryUrl(page))));
+  for (const categories of restPages) {
+    const found = matchInPage(categories, wanted);
     if (found) return found;
-    if (categories.length < 100) return null;
-    page += 1;
   }
+  return null;
 }
 
 export async function findBySlug(endpoint, slug, fields, cachedJson) {
