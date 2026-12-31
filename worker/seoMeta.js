@@ -129,9 +129,11 @@ async function mediaUrl(mediaId, cachedJson) {
  * Resolves what src/App.jsx's router would show at this path/search into
  * { title, path, og? } (og only where live actually carries og:image/type —
  * products and blog posts; see usePageMeta.js's comment on the rest).
- * Returns null for the home page (index.html's own static title is already
- * right) and for routes not worth the extra tabilga.kg round trip (internal
- * /category/:id, /product-tag/:id, /catalog/:tagId ids rather than slugs).
+ * Returns null only for routes not worth the extra tabilga.kg round trip
+ * (session-only pages, internal /category/:id, /product-tag/:id,
+ * /catalog/:tagId ids rather than slugs) — the home page still gets a
+ * result (skipTitle: true), since it needs canonical/OG even though its
+ * static <title> is already correct.
  * cachedJson(url): GET url as JSON, through the Worker's own edge cache.
  */
 export async function getPageMeta(pathname, searchParams, cachedJson) {
@@ -143,7 +145,11 @@ export async function getPageMeta(pathname, searchParams, cachedJson) {
     return { title: `Результаты поиска «${searchParams.get("s")}»`, path: pathname };
   }
 
-  if (segments.length === 0) return null; // home: index.html's title is already correct
+  // home: index.html's own <title> is already correct (its order, "Site —
+  // tagline", doesn't match fullTitle's "page — Site" below) — skip the
+  // title rewrite, but still add canonical/OG, which every page needs and
+  // which this early return used to skip along with the title by mistake.
+  if (segments.length === 0) return { path: pathname, skipTitle: true, og: { type: "website", title: SITE_NAME } };
 
   if (segments.length === 1 && STATIC_TITLES[segments[0].toLowerCase()]) {
     return { title: STATIC_TITLES[segments[0].toLowerCase()], path: pathname };
@@ -222,7 +228,6 @@ function metaTag(attr, value, content) {
  * top comment for why both exist.
  */
 export function injectPageMeta(response, meta, origin) {
-  const fullTitle = `${meta.title} — ${SITE_NAME}`;
   const url = `${origin}${meta.path}`;
   const extraTags = [
     `<link rel="canonical" href="${escapeAttr(url)}">`,
@@ -232,12 +237,16 @@ export function injectPageMeta(response, meta, origin) {
     metaTag("property", "og:url", url),
   ].join("");
 
-  return new HTMLRewriter()
-    .on("title", {
+  const rewriter = new HTMLRewriter();
+  if (!meta.skipTitle) {
+    const fullTitle = `${meta.title} — ${SITE_NAME}`;
+    rewriter.on("title", {
       element(element) {
         element.setInnerContent(fullTitle);
       },
-    })
+    });
+  }
+  return rewriter
     .on("head", {
       element(element) {
         element.append(extraTags, { html: true });
