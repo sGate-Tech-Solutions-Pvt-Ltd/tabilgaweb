@@ -265,20 +265,35 @@ export default {
           return res.ok ? res.json() : null;
         };
 
+        // Temporary timing diagnostics (X-Debug-Timing header) — a
+        // production-only hang made every SSR'd page time out, with no
+        // Cloudflare log access to see where the time was going. Remove
+        // once the slowness is diagnosed.
+        const t0 = Date.now();
         const kind = await resolveStorefrontKind(url.pathname, url.searchParams, cachedJson).catch(() => "other");
+        const t1 = Date.now();
+        let renderMs = null;
         if (kind !== "other") {
           try {
             const rendered = await renderStorefront(request, ctx);
+            renderMs = Date.now() - t1;
             assetResponse = injectSsrHtml(assetResponse, rendered);
           } catch (error) {
             // Fall through to the plain shell below rather than taking the
             // whole page down over a server-render bug.
             console.error("SSR render failed, serving shell instead", error);
+            renderMs = `error:${Date.now() - t1}:${error?.message}`;
           }
         }
+        const t2 = Date.now();
 
         const meta = await getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
-        if (meta) return injectPageMeta(assetResponse, meta, url.origin);
+        const t3 = Date.now();
+        const timingHeader = `kind=${kind};routeKindMs=${t1 - t0};renderMs=${renderMs};metaMs=${t3 - t2}`;
+        const finalResponse = meta ? injectPageMeta(assetResponse, meta, url.origin) : assetResponse;
+        const headers = new Headers(finalResponse.headers);
+        headers.set("X-Debug-Timing", timingHeader);
+        return new Response(finalResponse.body, { status: finalResponse.status, headers });
       }
       return assetResponse;
     }
