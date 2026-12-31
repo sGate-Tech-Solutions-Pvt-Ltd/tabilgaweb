@@ -261,7 +261,7 @@ export default {
         const kind = await resolveStorefrontKind(url.pathname, url.searchParams, cachedJson).catch(() => "other");
         if (kind !== "other") {
           try {
-            const rendered = await renderStorefront(request);
+            const rendered = await renderStorefront(request, ctx);
             assetResponse = injectSsrHtml(assetResponse, rendered);
           } catch (error) {
             // Fall through to the plain shell below rather than taking the

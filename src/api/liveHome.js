@@ -1,5 +1,6 @@
 import { getProducts } from "./woocommerce.js";
 import { getSsrStore } from "./ssrAccess.js";
+import { ssrCachedFetch } from "./ssrFetch.js";
 
 /*
  * The products tabilga.kg's home page shows right now, block by block.
@@ -40,7 +41,6 @@ export function parseLiveHome(html) {
 // only to dodge CORS, which a server-to-server fetch doesn't need anyway).
 const TABILGA_HOME_URL = "https://www.tabilga.kg/";
 const SSR_CACHE_TTL_MS = 60_000; // mirrors worker/index.js's CACHE_TTL_SECONDS.liveHome
-const SSR_STALE_STORAGE_SECONDS = 3600; // mirrors worker/index.js's STALE_STORAGE_TTL_SECONDS
 
 function fetchLiveHome() {
   if (typeof window === "undefined") return fetchLiveHomeServer();
@@ -57,39 +57,9 @@ function fetchLiveHome() {
     .then(parseLiveHome);
 }
 
-// Same stale-while-revalidate shape as worker/index.js's cachedProxy, kept
-// local to this module since it runs inside the SSR render itself (no access
-// to the Worker's own ctx/cachedProxy from here) — reusing the same Cache
-// API (`caches.default`) so a warm entry is shared with the browser-facing
-// /live-home route's own cache.
 async function fetchLiveHomeServer() {
-  const cache = caches.default;
-  const cacheKey = new Request(TABILGA_HOME_URL, { method: "GET" });
-  const cached = await cache.match(cacheKey);
-
-  if (cached) {
-    const freshUntil = Number(cached.headers.get("X-Fresh-Until")) || 0;
-    if (Date.now() <= freshUntil) return parseLiveHome(await cached.text());
-  }
-
-  try {
-    const res = await fetch(TABILGA_HOME_URL, {
-      headers: { Accept: "text/html" },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) throw new Error(`live home: ${res.status}`);
-    const text = await res.text();
-    const headers = new Headers({
-      "content-type": "text/html",
-      "Cache-Control": `public, max-age=${SSR_STALE_STORAGE_SECONDS}`,
-      "X-Fresh-Until": String(Date.now() + SSR_CACHE_TTL_MS),
-    });
-    await cache.put(cacheKey, new Response(text, { headers }));
-    return parseLiveHome(text);
-  } catch (error) {
-    if (cached) return parseLiveHome(await cached.text()); // serve stale rather than fail
-    throw error;
-  }
+  const res = await ssrCachedFetch(TABILGA_HOME_URL, { ttlMs: SSR_CACHE_TTL_MS, signal: AbortSignal.timeout(8000) });
+  return parseLiveHome(await res.text());
 }
 
 // One fetch of the live page shared by both home sections (kept 1 minute).

@@ -12,12 +12,25 @@
  * uses, to keep the edge-cache benefit (these calls are otherwise the
  * slowest part of any server-rendered page).
  */
+import { getSsrStore } from "./ssrAccess.js";
 
 // How long an entry physically stays in the edge cache, regardless of
 // ttlMs (its "fresh" window) — mirrors worker/index.js's
 // STALE_STORAGE_TTL_SECONDS, so a visitor arriving after ttlMs has passed
 // still gets served instantly from the stale copy while a fresh fetch runs.
 const STALE_STORAGE_SECONDS = 3600;
+
+async function refresh(targetUrl, ttlMs, cache, cacheKey, signal) {
+  const res = await fetch(targetUrl, { signal });
+  if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
+  const buffer = await res.arrayBuffer();
+  const headers = new Headers(res.headers);
+  headers.set("Cache-Control", `public, max-age=${STALE_STORAGE_SECONDS}`);
+  headers.set("X-Fresh-Until", String(Date.now() + ttlMs));
+  const toCache = new Response(buffer, { status: res.status, headers });
+  await cache.put(cacheKey, toCache.clone());
+  return toCache;
+}
 
 export async function ssrCachedFetch(targetUrl, { ttlMs, signal } = {}) {
   const cache = caches.default;
@@ -26,21 +39,21 @@ export async function ssrCachedFetch(targetUrl, { ttlMs, signal } = {}) {
 
   if (cached) {
     const freshUntil = Number(cached.headers.get("X-Fresh-Until")) || 0;
-    if (Date.now() <= freshUntil) return cached;
+    if (Date.now() > freshUntil) {
+      // Stale, not missing: return it immediately (as cachedProxy does) and
+      // refresh in the background — blocking here instead, as an earlier
+      // version of this function did, meant almost every request paid a
+      // live tabilga.kg round trip (TTLs are 60–300s; with sparse traffic
+      // nearly every visit lands outside that window), which is what made
+      // every SSR'd page slow in production.
+      const ctx = getSsrStore()?.ctx;
+      const reload = refresh(targetUrl, ttlMs, cache, cacheKey, signal).catch(() => {});
+      if (ctx) ctx.waitUntil(reload);
+    }
+    return cached;
   }
 
-  try {
-    const res = await fetch(targetUrl, { signal });
-    if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
-    const buffer = await res.arrayBuffer();
-    const headers = new Headers(res.headers);
-    headers.set("Cache-Control", `public, max-age=${STALE_STORAGE_SECONDS}`);
-    headers.set("X-Fresh-Until", String(Date.now() + ttlMs));
-    const toCache = new Response(buffer, { status: res.status, headers });
-    await cache.put(cacheKey, toCache.clone());
-    return toCache;
-  } catch (error) {
-    if (cached) return cached; // serve stale rather than fail
-    throw error;
-  }
+  // No entry at all yet (first-ever request for this URL): nothing to serve
+  // stale, so this one has to wait on the real fetch.
+  return refresh(targetUrl, ttlMs, cache, cacheKey, signal);
 }

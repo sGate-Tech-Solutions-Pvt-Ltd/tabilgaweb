@@ -31,9 +31,9 @@ const MAX_PASSES = 6;
  * the caller serializes into the page as window.__PRELOADED_STATE__ so
  * src/entry-client.jsx can hydrate without refetching the same data.
  */
-export async function render(request) {
+export async function render(request, ctx) {
   const url = new URL(request.url);
-  const store = createStore(url.origin);
+  const store = createStore(url.origin, ctx);
 
   return runWithStore(store, async () => {
     const tree = (

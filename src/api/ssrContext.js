@@ -20,9 +20,12 @@ export function getStore() {
   return storage.getStore() ?? null;
 }
 
-export function createStore(origin) {
+export function createStore(origin, ctx) {
   return {
     origin,
+    ctx, // the Worker's ExecutionContext — ssrFetch.js uses ctx.waitUntil() to
+    // refresh a stale edge-cache entry in the background, same as
+    // worker/index.js's cachedProxy, instead of blocking the response on it
     cache: new Map(), // once()-style memoized promises (categories, attributes, tags, ...)
     preload: new Map(), // key -> resolved data, read by useApi() and serialized to the client
     inFlight: new Set(), // useApi() keys already being fetched this request
