@@ -371,6 +371,22 @@ export default {
           return res.ok ? res.json() : null;
         };
 
+        // TEMPORARY, to be removed: bypasses the race/cache entirely so the
+        // actual error (if any) from a slow/failing render is visible, since
+        // there's no other way to see Worker logs here.
+        if (url.searchParams.has("ssrdebug")) {
+          try {
+            const page = await buildFullPage(request, url, ctx, assetResponse.clone(), cachedJson);
+            return new Response(`kind result: ${page ? "page built OK" : "null (kind=other or no page)"}`, {
+              headers: { "content-type": "text/plain" },
+            });
+          } catch (error) {
+            return new Response(`SSR ERROR: ${error?.stack || error}`, {
+              headers: { "content-type": "text/plain" },
+            });
+          }
+        }
+
         return servePage(request, url, ctx, assetResponse, cachedJson);
       }
       return assetResponse;
