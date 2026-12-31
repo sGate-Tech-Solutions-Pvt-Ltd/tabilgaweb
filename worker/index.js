@@ -98,6 +98,19 @@ async function buildFullPage(request, url, ctx, assetResponse, cachedJson) {
  * whether a given URL even needs an SSR render, so that decision shares this
  * same time budget instead of running unbounded in front of it.
  */
+// Shared by servePage below (a live visitor request) and warmPages (the
+// cron, see its own comment) — writes a successfully built page into the
+// full-page cache under the given key and returns the cacheable copy.
+async function cacheRenderedPage(cacheKey, page) {
+  const buffer = await page.clone().arrayBuffer();
+  const headers = new Headers(page.headers);
+  headers.set("Cache-Control", `public, max-age=${STALE_STORAGE_TTL_SECONDS}`);
+  headers.set("X-Fresh-Until", String(Date.now() + PAGE_CACHE_TTL_MS));
+  const toCache = new Response(buffer, { status: page.status, headers });
+  await caches.default.put(cacheKey, toCache.clone());
+  return toCache;
+}
+
 async function servePage(request, url, ctx, assetResponse, cachedJson) {
   const cache = caches.default;
   const pageCacheKey = new Request(request.url, { method: "GET" });
@@ -109,13 +122,7 @@ async function servePage(request, url, ctx, assetResponse, cachedJson) {
   const build = async () => {
     const page = await buildFullPage(request, url, ctx, assetResponse.clone(), cachedJson);
     if (!page) return null; // not a storefront page after all (see buildFullPage)
-    const buffer = await page.clone().arrayBuffer();
-    const headers = new Headers(page.headers);
-    headers.set("Cache-Control", `public, max-age=${STALE_STORAGE_TTL_SECONDS}`);
-    headers.set("X-Fresh-Until", String(Date.now() + PAGE_CACHE_TTL_MS));
-    const toCache = new Response(buffer, { status: page.status, headers });
-    await cache.put(pageCacheKey, toCache.clone());
-    return toCache;
+    return cacheRenderedPage(pageCacheKey, page);
   };
 
   if (cachedPage) {
@@ -251,6 +258,71 @@ async function warmCache(ctx) {
   );
 }
 
+// This Worker's own public hostname — needed only here (servePage and
+// buildFullPage always have a real request's own url.origin to use) since
+// the cron below has no incoming request to read it from. Update this if a
+// custom domain is ever put in front of this Worker.
+const PUBLIC_ORIGIN = "https://tabilgaweb.tabilga-com.workers.dev";
+
+/*
+ * Pre-renders and caches the full page (not just the underlying data) for
+ * home and every top-level category, on the same cron as warmCache above —
+ * but with no live visitor's time budget to respect. A category page can
+ * genuinely take longer to render than SSR_RENDER_BUDGET_MS (it fetches
+ * more data than most pages — products, sidebar filters), so left to only
+ * ever render on a live request, a page can keep narrowly missing its
+ * budget and never land in the cache. Running it here instead gives it as
+ * long as it needs, so by the time any real visitor or crawler arrives, the
+ * full page is normally already sitting in cache, warm, no 4-second budget
+ * gamble involved. Skips anything already fresh — most ticks, for most
+ * pages, are a no-op (the data cache above already makes those warm, this
+ * just caches the room it finally takes to render it into one page).
+ */
+async function warmPages(env, ctx) {
+  const cachedJson = async (targetUrl) => {
+    const res = await cachedProxy(new Request(targetUrl), targetUrl, CACHE_TTL_SECONDS.wp, ctx);
+    return res.ok ? res.json() : null;
+  };
+
+  const categoryPages = await Promise.all(
+    [1, 2, 3].map((page) =>
+      cachedJson(`https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=100&page=${page}`),
+    ),
+  );
+  const topLevelPaths = new Set();
+  for (const categories of categoryPages) {
+    for (const category of categories ?? []) {
+      try {
+        const path = new URL(category.permalink).pathname;
+        if (path.split("/").filter(Boolean).length === 1) topLevelPaths.add(path);
+      } catch {
+        // unparsable permalink on this one category; skip it, not the rest
+      }
+    }
+  }
+
+  const cache = caches.default;
+  for (const path of ["/", ...topLevelPaths]) {
+    const pageUrl = new URL(path, PUBLIC_ORIGIN);
+    const request = new Request(pageUrl.toString());
+    const pageCacheKey = new Request(pageUrl.toString(), { method: "GET" });
+
+    try {
+      const cached = await cache.match(pageCacheKey);
+      const freshUntil = cached ? Number(cached.headers.get("X-Fresh-Until")) || 0 : 0;
+      if (cached && Date.now() <= freshUntil) continue; // already warm
+
+      const assetResponse = await env.ASSETS.fetch(request);
+      if (!assetResponse.headers.get("content-type")?.includes("text/html")) continue;
+
+      const page = await buildFullPage(request, pageUrl, ctx, assetResponse, cachedJson);
+      if (page) await cacheRenderedPage(pageCacheKey, page);
+    } catch (error) {
+      console.error(`warmPages: failed to pre-render ${path}`, error);
+    }
+  }
+}
+
 // Anti-bot signing key for the "Call Me Back" captcha challenge. Set a real
 // one with `wrangler secret put CAPTCHA_SECRET` before shipping — this
 // fallback is fine for local `wrangler dev` but must not be relied on in
@@ -380,6 +452,8 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(warmCache(ctx));
+    ctx.waitUntil(
+      warmCache(ctx).then(() => warmPages(env, ctx)),
+    );
   },
 };
