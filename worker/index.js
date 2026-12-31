@@ -51,6 +51,12 @@ const STALE_STORAGE_TTL_SECONDS = 3600;
 // one of them can warm the cache for the next one.
 const SSR_RENDER_BUDGET_MS = 4000;
 
+// A second, shorter cap for the title/OG-only lookup servePage falls back to
+// once SSR_RENDER_BUDGET_MS has already run out — a separate set of
+// tabilga.kg calls, not covered by the render budget above, that must still
+// never be allowed to block the fallback response indefinitely.
+const META_FALLBACK_BUDGET_MS = 1500;
+
 // How long a fully-rendered SSR page (HTML + meta, post-injection) stays
 // fresh in its own edge-cache entry, keyed by this Worker's own request URL
 // — distinct from CACHE_TTL_SECONDS above, which caches the raw tabilga.kg
@@ -132,7 +138,14 @@ async function servePage(request, url, ctx, assetResponse, cachedJson) {
   if (page) return page;
 
   ctx.waitUntil(buildPromise);
-  const meta = await getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
+
+  // The render missed its budget above; getPageMeta is a separate set of
+  // tabilga.kg lookups (title/OG only, no render) and needs its own, shorter
+  // cap — without one, a slow/strained backend could block this fallback
+  // response indefinitely, defeating the whole point of falling back.
+  const metaPromise = getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
+  const metaTimeout = new Promise((resolve) => setTimeout(resolve, META_FALLBACK_BUDGET_MS, null));
+  const meta = await Promise.race([metaPromise, metaTimeout]);
   if (meta) return injectPageMeta(assetResponse, meta, url.origin);
   return assetResponse;
 }
