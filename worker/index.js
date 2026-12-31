@@ -278,19 +278,38 @@ async function warmCache(ctx) {
 // custom domain is ever put in front of this Worker.
 const PUBLIC_ORIGIN = "https://tabilgaweb.tabilga-com.workers.dev";
 
+// How many pages warmPages pre-renders per cron tick. A full category page
+// render fans out into several tabilga.kg requests of its own (products,
+// sidebar filter attributes/collection-data/term counts, ...), and a single
+// Worker invocation has a subrequest ceiling — keep this low enough that
+// warming a whole batch, every one cold, still stays well under it.
+const CATEGORY_WARM_BATCH_SIZE = 15;
+
 /*
  * Pre-renders and caches the full page (not just the underlying data) for
- * home and every top-level category, on the same cron as warmCache above —
- * but with no live visitor's time budget to respect. A category page can
- * genuinely take longer to render than SSR_RENDER_BUDGET_MS (it fetches
- * more data than most pages — products, sidebar filters), so left to only
- * ever render on a live request, a page can keep narrowly missing its
- * budget and never land in the cache. Running it here instead gives it as
- * long as it needs, so by the time any real visitor or crawler arrives, the
- * full page is normally already sitting in cache, warm, no 4-second budget
- * gamble involved. Skips anything already fresh — most ticks, for most
- * pages, are a no-op (the data cache above already makes those warm, this
- * just caches the room it finally takes to render it into one page).
+ * home and every category — not only top-level ones: a subcategory (e.g.
+ * Мебель → Диваны) needs the exact same slow, multi-request sidebar-filter
+ * chain as a top-level category, and gets none of the SEO/speed benefit
+ * otherwise, since it was never covered by this pre-warming — on the same
+ * cron as warmCache above, but with no live visitor's time budget to
+ * respect. A category page can genuinely take longer to render than
+ * SSR_RENDER_BUDGET_MS (it fetches more data than most pages — products,
+ * sidebar filters), so left to only ever render on a live request, a page
+ * can keep narrowly missing its budget and never land in the cache. Running
+ * it here instead gives it as long as it needs, so by the time any real
+ * visitor or crawler arrives, the full page is normally already sitting in
+ * cache, warm, no 4-second budget gamble involved.
+ *
+ * There are ~270+ categories, far more than fit in one tick's subrequest
+ * budget (see CATEGORY_WARM_BATCH_SIZE) — rather than track a cursor in
+ * storage, pick this tick's slice from the current epoch minute, so cron
+ * ticks (one a minute, see wrangler.toml) sweep through every category in
+ * rotation with no extra state: each one gets re-warmed well within
+ * STALE_STORAGE_TTL_SECONDS, so it never actually goes cold for a visitor,
+ * even on a tick its own slice skips. Skips anything already fresh within a
+ * picked slice — most ticks, for most pages, are a no-op (the data cache
+ * above already makes those warm, this just caches the room it finally
+ * takes to render it into one page).
  */
 async function warmPages(env, ctx) {
   const cachedJson = async (targetUrl) => {
@@ -303,36 +322,45 @@ async function warmPages(env, ctx) {
       cachedJson(`https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=100&page=${page}`),
     ),
   );
-  const topLevelPaths = new Set();
+  const allPaths = new Set();
   for (const categories of categoryPages) {
     for (const category of categories ?? []) {
       try {
-        const path = new URL(category.permalink).pathname;
-        if (path.split("/").filter(Boolean).length === 1) topLevelPaths.add(path);
+        allPaths.add(new URL(category.permalink).pathname);
       } catch {
         // unparsable permalink on this one category; skip it, not the rest
       }
     }
   }
 
-  for (const path of ["/", ...topLevelPaths]) {
-    const pageUrl = new URL(path, PUBLIC_ORIGIN);
-    const request = new Request(pageUrl.toString());
-    const cacheKeyUrl = pageUrl.toString();
+  const paths = ["/", ...allPaths];
+  const totalBatches = Math.ceil(paths.length / CATEGORY_WARM_BATCH_SIZE);
+  const batchIndex = Math.floor(Date.now() / 60_000) % totalBatches;
+  const batch = paths.slice(
+    batchIndex * CATEGORY_WARM_BATCH_SIZE,
+    batchIndex * CATEGORY_WARM_BATCH_SIZE + CATEGORY_WARM_BATCH_SIZE,
+  );
 
-    try {
-      const cached = await readCachedPage(env, cacheKeyUrl);
-      const freshUntil = cached ? Number(cached.headers.get("X-Fresh-Until")) || 0 : 0;
-      if (cached && Date.now() <= freshUntil) continue; // already warm
+  await Promise.all(batch.map((path) => warmOnePage(env, ctx, path, cachedJson)));
+}
 
-      const assetResponse = await env.ASSETS.fetch(request);
-      if (!assetResponse.headers.get("content-type")?.includes("text/html")) continue;
+async function warmOnePage(env, ctx, path, cachedJson) {
+  const pageUrl = new URL(path, PUBLIC_ORIGIN);
+  const request = new Request(pageUrl.toString());
+  const cacheKeyUrl = pageUrl.toString();
 
-      const page = await buildFullPage(request, pageUrl, ctx, assetResponse, cachedJson);
-      if (page) await cacheRenderedPage(env, cacheKeyUrl, page);
-    } catch (error) {
-      console.error(`warmPages: failed to pre-render ${path}`, error);
-    }
+  try {
+    const cached = await readCachedPage(env, cacheKeyUrl);
+    const freshUntil = cached ? Number(cached.headers.get("X-Fresh-Until")) || 0 : 0;
+    if (cached && Date.now() <= freshUntil) return; // already warm
+
+    const assetResponse = await env.ASSETS.fetch(request);
+    if (!assetResponse.headers.get("content-type")?.includes("text/html")) return;
+
+    const page = await buildFullPage(request, pageUrl, ctx, assetResponse, cachedJson);
+    if (page) await cacheRenderedPage(env, cacheKeyUrl, page);
+  } catch (error) {
+    console.error(`warmPages: failed to pre-render ${path}`, error);
   }
 }
 
