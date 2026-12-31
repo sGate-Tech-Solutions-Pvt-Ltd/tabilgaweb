@@ -11,6 +11,16 @@
 
 const SITE_NAME = "Tabilga.kg";
 
+// Mirrors routeKind.js's NOT_RENDERED_SINGLE_SEGMENT (duplicated rather than
+// imported, to avoid a circular import — routeKind.js already imports from
+// this file). These carry per-visitor session state and no SEO value, so
+// there's nothing worth a slug lookup here either: skip straight past it
+// instead of paying tabilga.kg's ~2s per-endpoint cost for a title no
+// crawler needs.
+const NO_META_SINGLE_SEGMENT = new Set([
+  "checkout", "cart", "login", "forgot-password", "blog-search",
+]);
+
 // Routes rendered by a fixed component in src/App.jsx, not resolved from a
 // slug — same titles as their client-side usePageMeta() calls.
 const STATIC_TITLES = {
@@ -111,6 +121,8 @@ export async function getPageMeta(pathname, searchParams, cachedJson) {
     return { title: STATIC_TITLES[segments[0].toLowerCase()], path: pathname };
   }
 
+  if (segments.length === 1 && NO_META_SINGLE_SEGMENT.has(segments[0].toLowerCase())) return null;
+
   if (segments[0] === "author" && segments[1]) {
     const user = await findBySlug("users", segments[1], "name", cachedJson);
     return { title: user ? decodeEntities(user.name) : "Страница не найдена", path: pathname };
@@ -139,7 +151,15 @@ export async function getPageMeta(pathname, searchParams, cachedJson) {
 
   const slug = segments[0];
 
-  const productRef = await findBySlug("product", slug, "id", cachedJson);
+  // Independent lookups (see routeKind.js for the same pattern) — running
+  // them together instead of one after another means a never-before-seen
+  // slug costs one ~2s round trip to tabilga.kg, not up to three.
+  const [productRef, post, blogCategory] = await Promise.all([
+    findBySlug("product", slug, "id", cachedJson),
+    findBySlug("posts", slug, "title,excerpt,featured_media", cachedJson),
+    findBySlug("categories", slug, "name", cachedJson),
+  ]);
+
   if (productRef) {
     const product = await cachedJson(`https://www.tabilga.kg/wp-json/wc/store/products/${productRef.id}`);
     if (product) {
@@ -148,14 +168,12 @@ export async function getPageMeta(pathname, searchParams, cachedJson) {
     }
   }
 
-  const post = await findBySlug("posts", slug, "title,excerpt,featured_media", cachedJson);
   if (post) {
     const title = decodeEntities(post.title.rendered);
     const image = await mediaUrl(post.featured_media, cachedJson);
     return { title, path: pathname, og: { title, type: "article", image } };
   }
 
-  const blogCategory = await findBySlug("categories", slug, "name", cachedJson);
   if (blogCategory) return { title: decodeEntities(blogCategory.name), path: pathname };
 
   return { title: "Страница не найдена", path: pathname };

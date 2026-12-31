@@ -64,6 +64,14 @@ const SSR_RENDER_BUDGET_MS = 4000;
 const PAGE_CACHE_TTL_MS = 120_000;
 
 async function buildFullPage(request, url, ctx, assetResponse, cachedJson) {
+  // Resolving what kind of page this is lives here, inside the same budget
+  // as the render below, rather than as a separate await before servePage
+  // is ever called: it has its own uncapped-until-cached cost (slug lookups
+  // against tabilga.kg, see routeKind.js), and a slow resolution shouldn't
+  // eat into the render's own time on top of its own.
+  const kind = await resolveStorefrontKind(url.pathname, url.searchParams, cachedJson).catch(() => "other");
+  if (kind === "other") return null; // not a storefront page; caller falls back to meta-only
+
   const rendered = await renderStorefront(request, ctx);
   let page = injectSsrHtml(assetResponse, rendered);
   const meta = await getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
@@ -80,6 +88,9 @@ async function buildFullPage(request, url, ctx, assetResponse, cachedJson) {
  * SSR_RENDER_BUDGET_MS when nothing's cached yet, and finally to the plain
  * shell + meta if even that doesn't finish in time — same guarantee as
  * before: no visitor ever waits long, this only adds a faster common case.
+ * Called for every HTML GET, storefront or not: buildFullPage above decides
+ * whether a given URL even needs an SSR render, so that decision shares this
+ * same time budget instead of running unbounded in front of it.
  */
 async function servePage(request, url, ctx, assetResponse, cachedJson) {
   const cache = caches.default;
@@ -91,6 +102,7 @@ async function servePage(request, url, ctx, assetResponse, cachedJson) {
 
   const build = async () => {
     const page = await buildFullPage(request, url, ctx, assetResponse.clone(), cachedJson);
+    if (!page) return null; // not a storefront page after all (see buildFullPage)
     const buffer = await page.clone().arrayBuffer();
     const headers = new Headers(page.headers);
     headers.set("Cache-Control", `public, max-age=${STALE_STORAGE_TTL_SECONDS}`);
@@ -346,11 +358,7 @@ export default {
           return res.ok ? res.json() : null;
         };
 
-        const kind = await resolveStorefrontKind(url.pathname, url.searchParams, cachedJson).catch(() => "other");
-        if (kind !== "other") return servePage(request, url, ctx, assetResponse, cachedJson);
-
-        const meta = await getPageMeta(url.pathname, url.searchParams, cachedJson).catch(() => null);
-        if (meta) return injectPageMeta(assetResponse, meta, url.origin);
+        return servePage(request, url, ctx, assetResponse, cachedJson);
       }
       return assetResponse;
     }

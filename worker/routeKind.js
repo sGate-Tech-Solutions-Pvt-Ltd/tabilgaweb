@@ -48,13 +48,18 @@ export async function resolveStorefrontKind(pathname, searchParams, cachedJson) 
 
   const slug = segments[0];
 
-  const productRef = await findBySlug("product", slug, "id", cachedJson);
+  // These three are independent, slug-keyed lookups against tabilga.kg's WP
+  // API — unlike findCategoryByPath above, never pre-warmed (every distinct
+  // slug is its own cache key), so a cold one costs that endpoint's full
+  // ~2s latency. Run them in parallel instead of in sequence: a request for
+  // a never-before-seen post/product pays that cost once, not up to 3 times.
+  const [productRef, post, blogCategory] = await Promise.all([
+    findBySlug("product", slug, "id", cachedJson),
+    findBySlug("posts", slug, "id", cachedJson),
+    findBySlug("categories", slug, "id", cachedJson),
+  ]);
   if (productRef) return "product";
-
-  const post = await findBySlug("posts", slug, "id", cachedJson);
   if (post) return "post";
-
-  const blogCategory = await findBySlug("categories", slug, "id", cachedJson);
   if (blogCategory) return "blog-category";
 
   return "other"; // not found
