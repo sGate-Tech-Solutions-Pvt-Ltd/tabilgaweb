@@ -117,7 +117,14 @@ const WARM_URLS = [
   { target: "https://www.tabilga.kg/", ttl: CACHE_TTL_SECONDS.liveHome }, // Home.jsx: live-home scrape
   { target: "https://www.tabilga.kg/wp-json/wc/store/products?per_page=8&orderby=date&order=desc", ttl: CACHE_TTL_SECONDS.products }, // Home.jsx: NewProductsSection "newest"
   { target: "https://www.tabilga.kg/wp-json/wc/store/products?per_page=2&orderby=date&order=desc", ttl: CACHE_TTL_SECONDS.products }, // Home.jsx: BestSellersSection "newest"
-  { target: "https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=100&page=1", ttl: CACHE_TTL_SECONDS.products }, // catalog nav: getAllCategories, every page
+  // catalog nav: getAllCategories, every page — 272 categories as of writing
+  // (3 pages at per_page=100); getAllPages() fetches page 1, then every
+  // remaining page in parallel, so leaving pages 2+ cold here means every
+  // SSR'd page pays a live, uncached tabilga.kg round trip for them on top
+  // of page 1's.
+  { target: "https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=100&page=1", ttl: CACHE_TTL_SECONDS.products },
+  { target: "https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=100&page=2", ttl: CACHE_TTL_SECONDS.products },
+  { target: "https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=100&page=3", ttl: CACHE_TTL_SECONDS.products },
   { target: "https://www.tabilga.kg/wp-json/wc/store/products/attributes", ttl: CACHE_TTL_SECONDS.products }, // sidebarFilters.js: getAttributes, every category page
   { target: "https://www.tabilga.kg/wp-json/wp/v2/categories?slug=charity&_fields=id", ttl: CACHE_TTL_SECONDS.wp }, // blog nav: getCategoryIdBySlug
   { target: "https://www.tabilga.kg/wp-json/wp/v2/categories?slug=lotereya&_fields=id", ttl: CACHE_TTL_SECONDS.wp },
