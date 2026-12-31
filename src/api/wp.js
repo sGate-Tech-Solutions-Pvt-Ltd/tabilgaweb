@@ -3,11 +3,15 @@
 // Elementor pages, so `content.rendered` is Elementor-generated HTML.
 import { getSsrStore } from "./ssrAccess.js";
 import { scopedCache, cachedPromise } from "./scopedCache.js";
+import { ssrCachedFetch } from "./ssrFetch.js";
 
 // Through the /wp-api proxy (vite.config.js in dev, worker/index.js in
 // production), which caches these GET reads at the edge, instead of hitting
-// tabilga.kg straight from the browser on every visit.
+// tabilga.kg straight from the browser on every visit. SSR bypasses this
+// proxy — see ssrFetch.js.
 const WP_API_BASE = "/wp-api";
+const SSR_WP_API_BASE = "https://www.tabilga.kg/wp-json/wp/v2";
+const SSR_WP_TTL_MS = 300_000; // mirrors worker/index.js's CACHE_TTL_SECONDS.wp
 
 // window.location.origin in the browser; the request's own origin when
 // rendering inside the Worker, where a bare relative path has no implicit
@@ -20,6 +24,10 @@ function getOrigin() {
 }
 
 function wpFetch(path, init) {
+  if (typeof window === "undefined") {
+    const url = new URL(`${SSR_WP_API_BASE}${path}`);
+    return ssrCachedFetch(url.toString(), { ttlMs: SSR_WP_TTL_MS, signal: init?.signal });
+  }
   return fetch(new URL(`${WP_API_BASE}${path}`, getOrigin()), init);
 }
 

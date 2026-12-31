@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { getSsrStore } from "./ssrAccess.js";
+import { ssrCachedFetch } from "./ssrFetch.js";
 
 // Through the /store-api proxy (vite.config.js in dev, worker/index.js in
 // production) rather than straight to tabilga.kg: GET reads there are cached
 // at the edge (products rarely change minute-to-minute), so repeat visits
-// don't re-hit the origin at all.
+// don't re-hit the origin at all. SSR bypasses this proxy — see ssrFetch.js.
 const API_BASE = "/store-api";
+const SSR_STORE_API_BASE = "https://www.tabilga.kg/wp-json/wc/store";
+const SSR_PRODUCTS_TTL_MS = 60_000; // mirrors worker/index.js's CACHE_TTL_SECONDS.products
 
 // window.location.origin in the browser; the request's own origin when
 // rendering inside the Worker (there's no window there) — see ssrContext.js.
@@ -33,6 +36,13 @@ function appendParams(searchParams, value, key) {
 }
 
 async function fetchJson(path, params = {}, signal) {
+  if (typeof window === "undefined") {
+    const url = new URL(`${SSR_STORE_API_BASE}${path}`);
+    Object.entries(params).forEach(([key, value]) => appendParams(url.searchParams, value, key));
+    const res = await ssrCachedFetch(url.toString(), { ttlMs: SSR_PRODUCTS_TTL_MS, signal });
+    return { data: await res.json(), headers: res.headers };
+  }
+
   const url = new URL(`${API_BASE}${path}`, getOrigin());
   Object.entries(params).forEach(([key, value]) => appendParams(url.searchParams, value, key));
 
@@ -64,6 +74,16 @@ export const getProductsByIds = (ids, signal) =>
 
 // Same product by slug: /products?slug=... returns an array
 export async function getProductBySlug(slug, signal) {
+  if (typeof window === "undefined") {
+    const url = new URL("https://www.tabilga.kg/wp-json/wp/v2/product");
+    url.searchParams.set("slug", slug);
+    url.searchParams.set("_fields", "id");
+    const res = await ssrCachedFetch(url.toString(), { ttlMs: SSR_PRODUCTS_TTL_MS, signal });
+    const [found] = await res.json();
+    if (!found) throw new Error("Product not found");
+    return getProduct(found.id, signal);
+  }
+
   const url = new URL("/wp-api/product", getOrigin());
   url.searchParams.set("slug", slug);
   url.searchParams.set("_fields", "id");

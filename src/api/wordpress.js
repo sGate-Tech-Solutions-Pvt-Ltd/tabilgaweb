@@ -3,10 +3,14 @@
  * WordPress REST API: /wp-json/wp/v2/...
  */
 import { getSsrStore } from "./ssrAccess.js";
+import { ssrCachedFetch } from "./ssrFetch.js";
 
 // Through the /wp-api proxy (vite.config.js in dev, worker/index.js in
 // production), cached at the edge instead of hitting tabilga.kg directly.
+// SSR bypasses this proxy — see ssrFetch.js.
 const WP_BASE = "/wp-api";
+const SSR_WP_BASE = "https://www.tabilga.kg/wp-json/wp/v2";
+const SSR_WP_TTL_MS = 300_000; // mirrors worker/index.js's CACHE_TTL_SECONDS.wp
 
 // window.location.origin in the browser; the request's own origin when
 // rendering inside the Worker (there's no window there) — see ssrContext.js.
@@ -18,6 +22,19 @@ function getOrigin() {
 }
 
 async function wp(path, params = {}, signal) {
+  if (typeof window === "undefined") {
+    const url = new URL(`${SSR_WP_BASE}${path}`);
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, value);
+    });
+    const res = await ssrCachedFetch(url.toString(), { ttlMs: SSR_WP_TTL_MS, signal });
+    return {
+      data: await res.json(),
+      total: Number(res.headers.get("X-WP-Total")) || 0,
+      totalPages: Number(res.headers.get("X-WP-TotalPages")) || 1,
+    };
+  }
+
   const url = new URL(`${WP_BASE}${path}`, getOrigin());
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, value);
