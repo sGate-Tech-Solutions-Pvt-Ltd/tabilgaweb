@@ -44,6 +44,13 @@ const CACHE_TTL_SECONDS = {
 // brings the entry back up to date for the next request.
 const STALE_STORAGE_TTL_SECONDS = 3600;
 
+// How long a request will wait for src/entry-server.jsx's render() before
+// giving up and serving the plain client-rendered shell instead — a page
+// whose tabilga.kg data isn't cached yet can take several seconds to
+// server-render; real visitors shouldn't be made to wait that long just so
+// one of them can warm the cache for the next one.
+const SSR_RENDER_BUDGET_MS = 4000;
+
 async function refreshCache(request, targetUrl, ttlSeconds, cache, cacheKey) {
   const response = await proxy(request, targetUrl);
   if (response.status === 200) {
@@ -267,13 +274,26 @@ export default {
 
         const kind = await resolveStorefrontKind(url.pathname, url.searchParams, cachedJson).catch(() => "other");
         if (kind !== "other") {
-          try {
-            const rendered = await renderStorefront(request, ctx);
-            assetResponse = injectSsrHtml(assetResponse, rendered);
-          } catch (error) {
+          // A page this Worker has never rendered before (or whose cached
+          // tabilga.kg data just expired) pays a real multi-second cost
+          // fetching it live — fine for the one-time first visit to warm
+          // the cache, not fine to make every visitor wait on. Cap how
+          // long a request waits for SSR and fall back to the plain
+          // (instant) shell past that; the render keeps running in the
+          // background via ctx.waitUntil so its cache writes still land
+          // for the next visitor even when this one doesn't wait for it.
+          const renderPromise = renderStorefront(request, ctx).catch((error) => {
             // Fall through to the plain shell below rather than taking the
             // whole page down over a server-render bug.
             console.error("SSR render failed, serving shell instead", error);
+            return null;
+          });
+          const timeout = new Promise((resolve) => setTimeout(resolve, SSR_RENDER_BUDGET_MS, null));
+          const rendered = await Promise.race([renderPromise, timeout]);
+          if (rendered) {
+            assetResponse = injectSsrHtml(assetResponse, rendered);
+          } else {
+            ctx.waitUntil(renderPromise);
           }
         }
 
