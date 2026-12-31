@@ -61,6 +61,11 @@ export async function render(request, ctx) {
       html = renderToString(tree);
     }
 
-    return { html, preloadedState: Object.fromEntries(store.preload), debug: store.debug };
+    return {
+      html,
+      preloadedState: Object.fromEntries(store.preload),
+      debug: store.debug,
+      cacheLog: store.cacheLog,
+    };
   });
 }

@@ -273,10 +273,12 @@ export default {
         const kind = await resolveStorefrontKind(url.pathname, url.searchParams, cachedJson).catch(() => "other");
         const t1 = Date.now();
         let renderMs = null;
+        let cacheLog = null;
         if (kind !== "other") {
           try {
             const rendered = await renderStorefront(request, ctx);
             renderMs = Date.now() - t1;
+            cacheLog = rendered.cacheLog;
             assetResponse = injectSsrHtml(assetResponse, rendered);
           } catch (error) {
             // Fall through to the plain shell below rather than taking the
@@ -293,6 +295,7 @@ export default {
         const finalResponse = meta ? injectPageMeta(assetResponse, meta, url.origin) : assetResponse;
         const headers = new Headers(finalResponse.headers);
         headers.set("X-Debug-Timing", timingHeader);
+        if (cacheLog?.length) headers.set("X-Debug-Cache", cacheLog.join("|").slice(0, 2000));
         return new Response(finalResponse.body, { status: finalResponse.status, headers });
       }
       return assetResponse;
