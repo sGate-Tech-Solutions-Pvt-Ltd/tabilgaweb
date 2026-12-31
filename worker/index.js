@@ -100,21 +100,35 @@ async function buildFullPage(request, url, ctx, assetResponse, cachedJson) {
  */
 // Shared by servePage below (a live visitor request) and warmPages (the
 // cron, see its own comment) — writes a successfully built page into the
-// full-page cache under the given key and returns the cacheable copy.
-async function cacheRenderedPage(cacheKey, page) {
-  const buffer = await page.clone().arrayBuffer();
-  const headers = new Headers(page.headers);
-  headers.set("Cache-Control", `public, max-age=${STALE_STORAGE_TTL_SECONDS}`);
-  headers.set("X-Fresh-Until", String(Date.now() + PAGE_CACHE_TTL_MS));
-  const toCache = new Response(buffer, { status: page.status, headers });
-  await caches.default.put(cacheKey, toCache.clone());
-  return toCache;
+// full-page cache, keyed by its URL, and returns the cacheable copy. Stored
+// on KV (env.PAGE_CACHE_KV, see wrangler.toml) rather than caches.default:
+// KV replicates globally, so a page warmed in one colo (by the cron, which
+// itself only ever runs from a single colo, or by one visitor's request) is
+// visible everywhere, not just back in that same colo.
+async function cacheRenderedPage(env, cacheKeyUrl, page) {
+  const body = await page.clone().text();
+  const headers = {};
+  for (const [name, value] of page.headers.entries()) headers[name] = value;
+  const freshUntil = Date.now() + PAGE_CACHE_TTL_MS;
+  const envelope = JSON.stringify({ status: page.status, headers, freshUntil, body });
+  await env.PAGE_CACHE_KV.put(cacheKeyUrl, envelope, { expirationTtl: STALE_STORAGE_TTL_SECONDS });
+
+  const responseHeaders = new Headers(page.headers);
+  responseHeaders.set("X-Fresh-Until", String(freshUntil));
+  return new Response(body, { status: page.status, headers: responseHeaders });
 }
 
-async function servePage(request, url, ctx, assetResponse, cachedJson) {
-  const cache = caches.default;
-  const pageCacheKey = new Request(request.url, { method: "GET" });
-  const cachedPage = await cache.match(pageCacheKey);
+async function readCachedPage(env, cacheKeyUrl) {
+  const raw = await env.PAGE_CACHE_KV.get(cacheKeyUrl);
+  if (!raw) return null;
+  const { status, headers, freshUntil, body } = JSON.parse(raw);
+  const responseHeaders = new Headers(headers);
+  responseHeaders.set("X-Fresh-Until", String(freshUntil));
+  return new Response(body, { status, headers: responseHeaders });
+}
+
+async function servePage(request, url, ctx, env, assetResponse, cachedJson) {
+  const cachedPage = await readCachedPage(env, request.url);
   const freshUntil = cachedPage ? Number(cachedPage.headers.get("X-Fresh-Until")) || 0 : 0;
 
   if (cachedPage && Date.now() <= freshUntil) return cachedPage;
@@ -122,7 +136,7 @@ async function servePage(request, url, ctx, assetResponse, cachedJson) {
   const build = async () => {
     const page = await buildFullPage(request, url, ctx, assetResponse.clone(), cachedJson);
     if (!page) return null; // not a storefront page after all (see buildFullPage)
-    return cacheRenderedPage(pageCacheKey, page);
+    return cacheRenderedPage(env, request.url, page);
   };
 
   if (cachedPage) {
@@ -301,14 +315,13 @@ async function warmPages(env, ctx) {
     }
   }
 
-  const cache = caches.default;
   for (const path of ["/", ...topLevelPaths]) {
     const pageUrl = new URL(path, PUBLIC_ORIGIN);
     const request = new Request(pageUrl.toString());
-    const pageCacheKey = new Request(pageUrl.toString(), { method: "GET" });
+    const cacheKeyUrl = pageUrl.toString();
 
     try {
-      const cached = await cache.match(pageCacheKey);
+      const cached = await readCachedPage(env, cacheKeyUrl);
       const freshUntil = cached ? Number(cached.headers.get("X-Fresh-Until")) || 0 : 0;
       if (cached && Date.now() <= freshUntil) continue; // already warm
 
@@ -316,7 +329,7 @@ async function warmPages(env, ctx) {
       if (!assetResponse.headers.get("content-type")?.includes("text/html")) continue;
 
       const page = await buildFullPage(request, pageUrl, ctx, assetResponse, cachedJson);
-      if (page) await cacheRenderedPage(pageCacheKey, page);
+      if (page) await cacheRenderedPage(env, cacheKeyUrl, page);
     } catch (error) {
       console.error(`warmPages: failed to pre-render ${path}`, error);
     }
@@ -443,7 +456,7 @@ export default {
           return res.ok ? res.json() : null;
         };
 
-        return servePage(request, url, ctx, assetResponse, cachedJson);
+        return servePage(request, url, ctx, env, assetResponse, cachedJson);
       }
       return assetResponse;
     }
