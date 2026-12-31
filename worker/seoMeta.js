@@ -66,10 +66,14 @@ function categoryPathOf(category) {
 const normalizePath = (path) => `/${path.toLowerCase().replace(/^\/+|\/+$/g, "")}/`;
 
 const CATEGORY_PAGE_SIZE = 100;
-// index.js's WARM_URLS currently pre-warms pages 1-3 (272 categories as of
-// this writing); a small margin above that so growth doesn't silently regress
-// this back to missing categories, without re-introducing an open-ended loop.
-const MAX_CATEGORY_PAGES = 5;
+// index.js's WARM_URLS pre-warms exactly these pages (272 categories, as of
+// this writing, across 3 pages) — fetch only this known-safe range in
+// parallel. Confirmed directly against tabilga.kg: asking its Store API for
+// a page past the real last one doesn't fail fast, it takes 120+ seconds to
+// come back (empty) — eagerly fetching a speculative margin beyond the
+// pre-warmed range, as an earlier version of this function did, turned every
+// category lookup that reached it into exactly that multi-minute hang.
+const PARALLEL_CATEGORY_PAGES = 3;
 
 const matchInPage = (categories, wanted) =>
   categories?.find((c) => {
@@ -82,24 +86,29 @@ export async function findCategoryByPath(pathname, cachedJson) {
   const categoryUrl = (page) =>
     `https://www.tabilga.kg/wp-json/wc/store/products/categories?per_page=${CATEGORY_PAGE_SIZE}&page=${page}`;
 
-  // Page 1 first, awaited alone: it tells us whether a 2nd page can even
-  // exist. Only then fetch the rest — in parallel, not one after another
-  // (see woocommerce.js's getAllPages for the same pattern) — since a cold
-  // cache otherwise means N sequential ~2s round trips just to confirm a
-  // category exists, easily busting the SSR time budget on its own.
-  const page1 = await cachedJson(categoryUrl(1));
-  if (!page1?.length) return null;
-  const foundOnPage1 = matchInPage(page1, wanted);
-  if (foundOnPage1) return foundOnPage1;
-  if (page1.length < CATEGORY_PAGE_SIZE) return null;
-
-  const pageNumbers = Array.from({ length: MAX_CATEGORY_PAGES - 1 }, (_, i) => i + 2);
-  const restPages = await Promise.all(pageNumbers.map((page) => cachedJson(categoryUrl(page))));
-  for (const categories of restPages) {
+  const firstPages = await Promise.all(
+    Array.from({ length: PARALLEL_CATEGORY_PAGES }, (_, i) => cachedJson(categoryUrl(i + 1))),
+  );
+  for (const categories of firstPages) {
     const found = matchInPage(categories, wanted);
     if (found) return found;
   }
-  return null;
+
+  // Beyond the pre-warmed range: only keep going if the last pre-warmed page
+  // came back full (so a further page can actually exist) — one at a time
+  // from here, since there's no pre-warmed evidence yet of how many more
+  // pages there are, and speculatively parallel-fetching unconfirmed ones is
+  // the exact mistake explained above.
+  const lastKnownPage = firstPages[firstPages.length - 1];
+  if (!lastKnownPage || lastKnownPage.length < CATEGORY_PAGE_SIZE) return null;
+
+  for (let page = PARALLEL_CATEGORY_PAGES + 1; ; page += 1) {
+    const categories = await cachedJson(categoryUrl(page));
+    if (!categories?.length) return null;
+    const found = matchInPage(categories, wanted);
+    if (found) return found;
+    if (categories.length < CATEGORY_PAGE_SIZE) return null;
+  }
 }
 
 export async function findBySlug(endpoint, slug, fields, cachedJson) {
